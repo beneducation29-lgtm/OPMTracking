@@ -1,0 +1,54 @@
+import React, { createContext, useContext, useMemo, useState } from 'react';
+
+export type AppLanguage = 'vi' | 'en' | 'zh';
+const STORAGE_KEY = 'opm_tracking_language_v1';
+const dict: Record<string, [string, string]> = {
+  'Tổng quan': ['Dashboard', '总览'], 'Lịch CP': ['Checkpoint Calendar', '检查点日历'],
+  'Báo cáo & Sheets': ['Reports & Sheets', '报告与表格'], 'Đăng xuất Google': ['Sign out of Google', '退出 Google'],
+  'Chào mừng bạn đến với': ['Welcome to', '欢迎使用'], 'Theo dõi': ['Track', '追踪'],
+  'tiến độ nhà máy sản xuất': ['manufacturing progress', '制造工厂进度'], 'điện tử': ['electronics', '电子'],
+  'Hôm nay:': ['Today:', '今天：'], 'Quá hạn CP': ['Overdue checkpoints', '逾期检查点'],
+  'Đến hạn hôm nay': ['Due today', '今天到期'], 'Đã xác nhận check': ['Confirmed checks', '已确认检查'],
+  'Đóng cảnh báo': ['Close alert', '关闭提醒'], 'Đánh dấu đã check': ['Mark as checked', '标记为已检查'],
+  'Cập nhật chi tiết': ['Update details', '更新详情'], 'Gắn Google Calendar': ['Add to Google Calendar', '添加到 Google 日历'],
+  'Mở Lịch CP & Google Calendar': ['Open checkpoint calendar & Google Calendar', '打开检查点日历和 Google 日历'],
+  'Tạm ẩn cảnh báo': ['Snooze alert', '暂时隐藏提醒'], 'Xác nhận đã check tất cả': ['Confirm all checked', '确认全部已检查'],
+  'Bộ phận:': ['Department:', '部门：'], 'Phụ trách:': ['Owner:', '负责人：'], 'Hạn CP:': ['Checkpoint due:', '检查点截止：'],
+  'Mốc kiểm soát:': ['Control point:', '控制节点：'], 'Action mới nhất:': ['Latest action:', '最新行动：'],
+  'Đã gắn nhắc lịch': ['Reminder linked', '已关联提醒'], 'Chưa đồng bộ': ['Not synced', '未同步'],
+  'Đang kết nối...': ['Connecting...', '正在连接...'], 'Đang kết nối Google...': ['Connecting to Google...', '正在连接 Google...'],
+  'Sign in with Google': ['Sign in with Google', '使用 Google 登录'],
+  'Vào không gian làm việc cục bộ (chưa đồng bộ Google)': ['Continue to local workspace (not synced)', '进入本地工作区（未同步）'],
+  'Tên dự án': ['Project name', '项目名称'], 'Sprint hiện tại': ['Current sprint', '当前冲刺'],
+  'Lưu tên dự án': ['Save project name', '保存项目名称'], 'Hủy sửa tên dự án': ['Cancel project edit', '取消编辑项目'],
+  'Nhấp để đổi tên dự án & Sprint': ['Click to edit project & sprint', '点击编辑项目和冲刺'],
+  'Điều hướng chính': ['Main navigation', '主导航'], 'Điều hướng di động': ['Mobile navigation', '移动导航'],
+  'Hủy': ['Cancel', '取消'], 'Xác nhận': ['Confirm', '确认'], 'Đang xử lý...': ['Processing...', '处理中...'],
+  'Tìm': ['Search', '搜索'], 'Chọn': ['Select', '选择'], 'Không có dữ liệu': ['No data', '暂无数据'],
+};
+function tx(s: string, lang: AppLanguage): string {
+  if (lang === 'vi' || !s.trim()) return s;
+  if (dict[s.trim()]) return dict[s.trim()][lang === 'en' ? 0 : 1];
+  let out = s;
+  for (const key of Object.keys(dict).sort((a,b)=>b.length-a.length)) {
+    if (out.includes(key)) out = out.split(key).join(dict[key][lang === 'en' ? 0 : 1]);
+  }
+  if (lang === 'en') return out.replace(/Còn (\\d+) ngày/g, '$1 days remaining').replace(/Quá hạn (\\d+) ngày/g, '$1 days overdue');
+  return out.replace(/Còn (\\d+) ngày/g, '还剩 $1 天').replace(/Quá hạn (\\d+) ngày/g, '已逾期 $1 天');
+}
+const Ctx = createContext<{language:AppLanguage;setLanguage:(v:AppLanguage)=>void}|null>(null);
+export function LanguageProvider({children}:{children:React.ReactNode}) {
+ const [language,setLanguageState]=useState<AppLanguage>(()=>{try{const v=localStorage.getItem(STORAGE_KEY);return v==='en'||v==='zh'?v:'vi';}catch{return 'vi';}});
+ const setLanguage=(v:AppLanguage)=>{setLanguageState(v);try{localStorage.setItem(STORAGE_KEY,v);}catch{} document.documentElement.lang=v==='zh'?'zh-CN':v;};
+ const value=useMemo(()=>({language,setLanguage}),[language]);
+ return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+export function useLanguage(){const v=useContext(Ctx);if(!v)throw new Error('LanguageProvider missing');return v;}
+function mapNode(node:React.ReactNode,lang:AppLanguage):React.ReactNode {
+ if(typeof node==='string')return tx(node,lang);
+ if(node==null||typeof node==='number'||typeof node==='boolean')return node;
+ if(Array.isArray(node))return node.map((n,i)=><React.Fragment key={i}>{mapNode(n,lang)}</React.Fragment>);
+ if(React.isValidElement(node)){const p=node.props as Record<string,unknown>;const next:Record<string,unknown>={};for(const [k,v] of Object.entries(p)){if(k==='children')next.children=mapNode(v as React.ReactNode,lang);else if(typeof v==='string'&&['placeholder','title','aria-label','alt'].includes(k))next[k]=tx(v,lang);}return React.cloneElement(node,next);}
+ return node;
+}
+export function Localized({children}:{children:React.ReactNode}){const {language}=useLanguage();return <>{mapNode(children,language)}</>;}
