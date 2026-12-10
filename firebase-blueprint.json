@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "An Agile project timeline workspace with checkpoint alert settings and linked Google Sheet metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "activeSprint": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "checkpointAlertDays": { "type": "number" },
+        "linkedSheetId": { "type": "string", "maxLength": 180 },
+        "linkedSheetName": { "type": "string", "maxLength": 160 },
+        "linkedSheetRange": { "type": "string", "maxLength": 80 },
+        "lastSyncedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "activeSprint", "checkpointAlertDays", "createdAt", "updatedAt"]
+    },
+    "TimelineTask": {
+      "title": "TimelineTask",
+      "description": "A WBS phase, deliverable task, or checkpoint milestone in a project timeline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wbs": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "taskCode": { "type": "string", "maxLength": 40 },
+        "department": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phaseColor": { "type": "string", "enum": ["cyan", "emerald", "slate", "orange", "indigo"], "maxLength": 20 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "isPhase": { "type": "boolean" },
+        "isCheckpoint": { "type": "boolean" },
+        "checkpointDate": { "type": "string", "maxLength": 20 },
+        "checkpointChecked": { "type": "boolean" },
+        "cpLabel": { "type": "string", "maxLength": 160 },
+        "actionHistory": { "type": "array" },
+        "plannedStart": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "plannedFinish": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "progress": { "type": "number" },
+        "assignee": { "type": "string", "maxLength": 80 },
+        "sprint": { "type": "string", "maxLength": 40 },
+        "agileStatus": { "type": "string", "enum": ["backlog", "in_progress", "cp_review", "delayed", "done"], "maxLength": 24 },
+        "storyPoints": { "type": "number" },
+        "predecessorIds": { "type": "array" },
+        "googleTaskId": { "type": "string", "maxLength": 160 },
+        "googleCalendarEventId": { "type": "string", "maxLength": 160 },
+        "googleSheetUrl": { "type": "string", "maxLength": 500 },
+        "googleSheetLabel": { "type": "string", "maxLength": 80 },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "ownerId",
+        "wbs",
+        "title",
+        "phaseColor",
+        "parentId",
+        "isPhase",
+        "isCheckpoint",
+        "checkpointDate",
+        "checkpointChecked",
+        "plannedStart",
+        "plannedFinish",
+        "progress",
+        "assignee",
+        "sprint",
+        "agileStatus",
+        "storyPoints",
+        "predecessorIds",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RiskAssessment": {
+      "title": "RiskAssessment",
+      "description": "AI-calibrated delay risk prediction for a single task or checkpoint produced by Gemini Decision 1.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "missProbability": { "type": "number" },
+        "severityScore": { "type": "number" },
+        "severityLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recommendedAction": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "confidence": { "type": "number" },
+        "evaluatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "ownerId",
+        "missProbability",
+        "severityScore",
+        "severityLabel",
+        "recommendedAction",
+        "confidence",
+        "evaluatedAt"
+      ]
+    },
+    "AutoReport": {
+      "title": "AutoReport",
+      "description": "Generated progress and checkpoint readiness report for a project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "executiveSummary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "completionRate": { "type": "number" },
+        "atRiskCount": { "type": "number" },
+        "upcomingCpCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "ownerId",
+        "title",
+        "executiveSummary",
+        "completionRate",
+        "atRiskCount",
+        "upcomingCpCount",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Top-level project workspaces owned by authenticated users."
+    },
+    "/projects/{projectId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TimelineTask" },
+      "description": "WBS tasks and checkpoint milestones belonging to a project."
+    },
+    "/projects/{projectId}/riskAssessments/{taskId}": {
+      "schema": { "$ref": "#/entities/RiskAssessment" },
+      "description": "AI delay risk prediction snapshots per task."
+    },
+    "/projects/{projectId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AutoReport" },
+      "description": "Automated progress and checkpoint summary reports."
+    }
+  }
+}

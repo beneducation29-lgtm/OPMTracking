@@ -1,0 +1,1542 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { User } from 'firebase/auth';
+import {
+  BarChart3,
+  CalendarClock,
+  Check,
+  FileSpreadsheet,
+  GanttChartSquare,
+  LogOut,
+  Pencil,
+  Plus,
+  X,
+} from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { GanttWorkspace } from './components/GanttWorkspace';
+import { DashboardView } from './components/DashboardView';
+import { CheckpointCalendarView } from './components/CheckpointCalendarView';
+import { ReportsAndSheetsView } from './components/ReportsAndSheetsView';
+import { TaskModalDrawer } from './components/TaskModalDrawer';
+import { CheckpointAlertModal } from './components/CheckpointAlertModal';
+import { WelcomeScreen } from './components/WelcomeScreen';
+import {
+  ConfirmActionModal,
+  type ConfirmActionConfig,
+} from './components/ConfirmActionModal';
+import {
+  calendarEventsToCheckpointTasks,
+  checkpointsToSheetRows,
+  computeParentPhaseRollups,
+  computeRealProjectReport,
+  computeTimelineMetrics,
+  createEmptyProject,
+  formatIsoDate,
+  generateWbsNumbers,
+  getCheckpointAlerts,
+  normalizeGoogleSheetUrl,
+  parseIsoDate,
+  parseSheetRowsToTasks,
+  reportToSheetRows,
+  tasksToCsvString,
+  tasksToSheetRows,
+  type AgileStatus,
+  type AutoReport,
+  type ProjectConfig,
+  type RiskAssessment,
+  type TimelineTask,
+} from './utils/timeline';
+import { exportProjectToExcel } from './utils/excelExport';
+import {
+  deleteTaskFromFirestore,
+  loadProjectDetails,
+  loadUserProjects,
+  saveProjectAndTasksToFirestore,
+  saveReportToFirestore,
+  saveRiskAssessmentsToFirestore,
+  saveSingleTaskToFirestore,
+  signInWithGoogleWorkspace,
+  signOutGoogle,
+  subscribeAuth,
+  testFirestoreConnection,
+} from './services/firebase';
+import {
+  createCheckpointCalendarEvent,
+  createGoogleTask,
+  createLinkedSpreadsheet,
+  deleteCheckpointCalendarEvent,
+  ensureAndWriteSheetTab,
+  listCalendarEvents,
+  readSheetValues,
+  toggleGoogleTaskCompletion,
+  updateCheckpointCalendarEvent,
+  writeSheetValues,
+  type GoogleCalendarEventItem,
+  type GoogleTaskItem,
+} from './services/workspaceApi';
+
+type ActiveTab = 'gantt' | 'dashboard' | 'calendar' | 'reports';
+
+const LOCAL_STORAGE_KEY = 'opm_tracking_workspace_v1';
+const THEME_STORAGE_KEY = 'opm_tracking_theme_v1';
+const CP_ACK_STORAGE_KEY = 'opm_tracking_ack_cp_sig_v1';
+
+function loadAcknowledgedCpSig(): string {
+  try {
+    return sessionStorage.getItem(CP_ACK_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function loadInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'light';
+}
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getMonthRange(iso: string): { startIso: string; endIso: string } {
+  const dt = parseIsoDate(iso);
+  const y = dt.getUTCFullYear();
+  const m = dt.getUTCMonth();
+  return {
+    startIso: formatIsoDate(new Date(Date.UTC(y, m, 1))),
+    endIso: formatIsoDate(new Date(Date.UTC(y, m + 1, 0))),
+  };
+}
+
+function loadLocalFallbackState(): {
+  project: ProjectConfig;
+  tasks: TimelineTask[];
+  risks: Record<string, RiskAssessment>;
+  reports: AutoReport[];
+} {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.project && Array.isArray(parsed?.tasks)) {
+        return {
+          project: parsed.project,
+          tasks: computeParentPhaseRollups(parsed.tasks),
+          risks: parsed.risks || {},
+          reports: parsed.reports || [],
+        };
+      }
+    }
+  } catch {
+    // Ignore corrupt local state and fall back to clean empty project
+  }
+  const empty = createEmptyProject();
+  return { ...empty, risks: {}, reports: [] };
+}
+
+function GoogleSignInButton({
+  loading,
+  onClick,
+}: {
+  loading: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading}
+      className="gsi-material-button"
+    >
+      <div className="gsi-material-button-state" />
+      <div className="gsi-material-button-content-wrapper">
+        <div className="gsi-material-button-icon">
+          <svg
+            version="1.1"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 48 48"
+            style={{ display: 'block' }}
+          >
+            <path
+              fill="#EA4335"
+              d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+            />
+            <path
+              fill="#4285F4"
+              d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+            />
+            <path
+              fill="#34A853"
+              d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+            />
+            <path fill="none" d="M0 0h48v48H0z" />
+          </svg>
+        </div>
+        <span className="gsi-material-button-contents">
+          {loading ? 'Đang kết nối...' : 'Sign in with Google'}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+function WorkspaceApp() {
+  const referenceDateIso = useMemo(() => getTodayIso(), []);
+  const initial = useMemo(() => loadLocalFallbackState(), []);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('gantt');
+  const [project, setProject] = useState<ProjectConfig>(initial.project);
+  const [tasks, setTasks] = useState<TimelineTask[]>(initial.tasks);
+  const [risks, setRisks] = useState<Record<string, RiskAssessment>>(initial.risks);
+  const [reports, setReports] = useState<AutoReport[]>(initial.reports);
+
+  const [editingProjectMeta, setEditingProjectMeta] = useState(false);
+  const [projectNameDraft, setProjectNameDraft] = useState(initial.project.name);
+  const [projectSprintDraft, setProjectSprintDraft] = useState(initial.project.activeSprint);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  const [calendarId, setCalendarId] = useState('primary');
+  const [calendarEvents, setCalendarEvents] = useState<GoogleCalendarEventItem[]>([]);
+  const [loadingCalendar, setLoadingCalendar] = useState(false);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [calendarLastSyncedAt, setCalendarLastSyncedAt] = useState('');
+
+  const [editingTask, setEditingTask] = useState<TimelineTask | null>(null);
+  const [isNewTask, setIsNewTask] = useState(false);
+
+  const [isPredictingRisks, setIsPredictingRisks] = useState(false);
+  const [aiRiskError, setAiRiskError] = useState<string | null>(null);
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadInitialTheme());
+  const [ganttPhaseFilter, setGanttPhaseFilter] = useState<string>('ALL');
+  const [enteredWorkspace, setEnteredWorkspace] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.search.includes('autostart=1')
+  );
+  const [showCpAlertModal, setShowCpAlertModal] = useState(false);
+  const [acknowledgedCpSig, setAcknowledgedCpSig] = useState<string>(() => loadAcknowledgedCpSig());
+
+  const [confirmConfig, setConfirmConfig] = useState<ConfirmActionConfig | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 4500);
+  };
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    setProjectNameDraft(project.name);
+    setProjectSprintDraft(project.activeSprint);
+  }, [project.name, project.activeSprint]);
+
+  // Persist local draft smoothly for offline / pre-login testing
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        LOCAL_STORAGE_KEY,
+        JSON.stringify({ project, tasks, risks, reports })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [project, tasks, risks, reports]);
+
+  const handleRefreshCalendar = useCallback(
+    async (startIso?: string, endIso?: string, targetCalendarId = calendarId) => {
+      if (!accessToken) return;
+      const fallbackRange = getMonthRange(referenceDateIso);
+      const minIso = startIso || fallbackRange.startIso;
+      const maxIso = endIso || fallbackRange.endIso;
+      setLoadingCalendar(true);
+      setCalendarError(null);
+      try {
+        const items = await listCalendarEvents(
+          accessToken,
+          minIso,
+          maxIso,
+          targetCalendarId || 'primary'
+        );
+        setCalendarEvents(items);
+        setCalendarLastSyncedAt(new Date().toISOString());
+      } catch (err) {
+        setCalendarError(
+          err instanceof Error ? err.message : 'Không tải được dữ liệu Google Calendar.'
+        );
+      } finally {
+        setLoadingCalendar(false);
+      }
+    },
+    [accessToken, calendarId, referenceDateIso]
+  );
+
+  // Automatically fetch current month Calendar events as soon as accessToken is available
+  useEffect(() => {
+    if (accessToken) {
+      const range = getMonthRange(referenceDateIso);
+      void handleRefreshCalendar(range.startIso, range.endIso, calendarId);
+    } else {
+      setCalendarEvents([]);
+      setCalendarLastSyncedAt('');
+      setCalendarError(null);
+    }
+  }, [accessToken, calendarId, referenceDateIso]);
+
+  // Firestore connection ping + Firebase Auth subscription
+  useEffect(() => {
+    void testFirestoreConnection();
+    const unsub = subscribeAuth(async (firebaseUser, token) => {
+      setUser(firebaseUser);
+      setAccessToken(token);
+      if (firebaseUser) {
+        setEnteredWorkspace(true);
+        try {
+          const userProjects = await loadUserProjects(firebaseUser.uid);
+          if (userProjects.length > 0) {
+            const p = userProjects[0];
+            const details = await loadProjectDetails(p.id);
+            setProject(p);
+            setTasks(computeParentPhaseRollups(details.tasks));
+            setRisks(details.risks);
+            setReports(details.reports);
+          } else {
+            const cleanBase = createEmptyProject(
+              firebaseUser.uid,
+              project.name || 'OPM Tracking Workspace'
+            );
+            const seededProject: ProjectConfig = {
+              ...cleanBase.project,
+              id: `opm-${firebaseUser.uid.slice(0, 10)}`,
+              ownerId: firebaseUser.uid,
+            };
+            const seededTasks = tasks.map((t) => ({
+              ...t,
+              projectId: seededProject.id,
+              ownerId: firebaseUser.uid,
+            }));
+            await saveProjectAndTasksToFirestore(
+              firebaseUser.uid,
+              seededProject,
+              seededTasks,
+              true
+            );
+            setProject(seededProject);
+            setTasks(seededTasks);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
+    return unsub;
+  }, []);
+
+  const cpAlerts = useMemo(
+    () => getCheckpointAlerts(tasks, referenceDateIso, project.checkpointAlertDays),
+    [tasks, referenceDateIso, project.checkpointAlertDays]
+  );
+
+  const urgentAlertSig = useMemo(
+    () =>
+      cpAlerts
+        .filter((a) => a.needsCheck)
+        .map((a) => `${a.task.id}:${a.task.checkpointDate || a.task.plannedFinish}`)
+        .sort()
+        .join('|'),
+    [cpAlerts]
+  );
+
+  useEffect(() => {
+    if (!enteredWorkspace || !urgentAlertSig) return;
+    if (!editingTask && urgentAlertSig !== acknowledgedCpSig) {
+      setShowCpAlertModal(true);
+    }
+  }, [enteredWorkspace, urgentAlertSig, acknowledgedCpSig, editingTask]);
+
+  const handleCloseCpAlertModal = () => {
+    if (urgentAlertSig) {
+      setAcknowledgedCpSig(urgentAlertSig);
+      try {
+        sessionStorage.setItem(CP_ACK_STORAGE_KEY, urgentAlertSig);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setShowCpAlertModal(false);
+  };
+
+  const metrics = useMemo(
+    () => computeTimelineMetrics(tasks, risks, referenceDateIso, project.checkpointAlertDays),
+    [tasks, risks, referenceDateIso, project.checkpointAlertDays]
+  );
+
+  const realReport = useMemo(
+    () => computeRealProjectReport(tasks, referenceDateIso),
+    [tasks, referenceDateIso]
+  );
+
+  const handleGoogleLogin = async () => {
+    setIsLoggingIn(true);
+    try {
+      const res = await signInWithGoogleWorkspace();
+      setUser(res.user);
+      setAccessToken(res.accessToken);
+      setEnteredWorkspace(true);
+      showToast(`Đã kết nối Google Workspace (${res.user.email || 'Google Account'})`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOutGoogle();
+    setUser(null);
+    setAccessToken(null);
+    setCalendarEvents([]);
+    setEnteredWorkspace(false);
+    showToast('Đã ngắt kết nối tài khoản Google.');
+  };
+
+  const handleSaveProjectMeta = async () => {
+    const cleanName = projectNameDraft.trim().slice(0, 120) || 'OPM Tracking Workspace';
+    const cleanSprint = projectSprintDraft.trim().slice(0, 60) || 'Sprint 1';
+    const nextProj: ProjectConfig = {
+      ...project,
+      name: cleanName,
+      activeSprint: cleanSprint,
+    };
+    setProject(nextProj);
+    setEditingProjectMeta(false);
+    showToast(`Đã cập nhật dự án "${cleanName}" (${cleanSprint})`);
+    if (user) {
+      try {
+        await saveProjectAndTasksToFirestore(user.uid, nextProj, [], false);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleOpenAddTask = (isPhase: boolean, parentPhaseId?: string) => {
+    const targetParent = parentPhaseId
+      ? tasks.find((t) => t.id === parentPhaseId && t.isPhase)
+      : tasks.find((t) => t.isPhase);
+    const id = `task_${Date.now()}`;
+    const newItem: TimelineTask = {
+      id,
+      projectId: project.id,
+      ownerId: user?.uid || project.ownerId,
+      wbs: isPhase ? String(tasks.filter((t) => t.isPhase).length + 1) : '1.x',
+      title: '',
+      department: isPhase ? 'Tracking' : targetParent?.department || targetParent?.title || '',
+      phaseColor: isPhase ? 'indigo' : targetParent?.phaseColor || 'cyan',
+      parentId: isPhase ? '' : targetParent?.id || '',
+      isPhase,
+      isCheckpoint: false,
+      checkpointDate: '',
+      checkpointChecked: false,
+      plannedStart: referenceDateIso,
+      plannedFinish: referenceDateIso,
+      progress: 0,
+      assignee: isPhase
+        ? user?.displayName || 'Chưa giao'
+        : targetParent?.assignee || user?.displayName || 'Chưa giao',
+      sprint: project.activeSprint,
+      agileStatus: 'backlog',
+      storyPoints: isPhase ? 0 : 3,
+      predecessorIds: [],
+      orderIndex: tasks.length,
+    };
+    setIsNewTask(true);
+    setEditingTask(newItem);
+  };
+
+  const handleQuickCreatePhase = async ({
+    title,
+    department,
+    assignee,
+  }: {
+    title: string;
+    department: string;
+    assignee: string;
+  }): Promise<TimelineTask> => {
+    const id = `phase_${Date.now()}`;
+    const phaseCount = tasks.filter((t) => t.isPhase).length;
+    const colors: TimelineTask['phaseColor'][] = ['cyan', 'indigo', 'emerald', 'orange', 'slate'];
+    const newPhase: TimelineTask = {
+      id,
+      projectId: project.id,
+      ownerId: user?.uid || project.ownerId,
+      wbs: String(phaseCount + 1),
+      title: title.trim(),
+      department: department.trim() || 'Tracking',
+      phaseColor: colors[phaseCount % colors.length],
+      parentId: '',
+      isPhase: true,
+      isCheckpoint: false,
+      checkpointDate: '',
+      checkpointChecked: false,
+      plannedStart: referenceDateIso,
+      plannedFinish: referenceDateIso,
+      progress: 0,
+      assignee: assignee.trim() || user?.displayName || 'Chưa giao',
+      sprint: project.activeSprint,
+      agileStatus: 'backlog',
+      storyPoints: 0,
+      predecessorIds: [],
+      orderIndex: tasks.length,
+    };
+    const normalized = computeParentPhaseRollups(generateWbsNumbers([...tasks, newPhase]));
+    setTasks(normalized);
+    const savedPhase = normalized.find((t) => t.id === id) || newPhase;
+    if (user) {
+      try {
+        await saveSingleTaskToFirestore(user.uid, project.id, savedPhase, true);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    showToast(`Đã tạo Mục to "${savedPhase.title}"`);
+    return savedPhase;
+  };
+
+  const handleSaveTask = async (updated: TimelineTask, isNew: boolean) => {
+    let nextTasks: TimelineTask[];
+    if (isNew) {
+      if (updated.parentId && !updated.isPhase) {
+        const lastChildIdx = tasks.reduce(
+          (acc, t, idx) => (t.id === updated.parentId || t.parentId === updated.parentId ? idx : acc),
+          -1
+        );
+        const copy = [...tasks];
+        copy.splice(lastChildIdx + 1, 0, updated);
+        nextTasks = copy;
+      } else {
+        nextTasks = [...tasks, updated];
+      }
+    } else {
+      nextTasks = tasks.map((t) => (t.id === updated.id ? updated : t));
+    }
+
+    const normalized = computeParentPhaseRollups(generateWbsNumbers(nextTasks));
+    setTasks(normalized);
+    setEditingTask(null);
+    showToast(isNew ? `Đã thêm "${updated.title}"` : `Đã cập nhật "${updated.title}"`);
+
+    if (user) {
+      try {
+        await saveSingleTaskToFirestore(
+          user.uid,
+          project.id,
+          normalized.find((t) => t.id === updated.id) || updated,
+          isNew
+        );
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleDeleteTask = (task: TimelineTask) => {
+    setConfirmConfig({
+      title: 'Xóa hạng mục khỏi Timeline?',
+      description: `Bạn sắp xóa "${task.title}" (WBS ${task.wbs}). Thao tác này sẽ cập nhật lại cây WBS và các phụ thuộc liên quan.`,
+      targetLabel: `${task.wbs} · ${task.title}`,
+      confirmText: 'Xóa hạng mục',
+      isDestructive: true,
+      onConfirm: async () => {
+        const nextTasks = tasks
+          .filter((t) => t.id !== task.id && t.parentId !== task.id)
+          .map((t) => ({
+            ...t,
+            predecessorIds: t.predecessorIds.filter((pid) => pid !== task.id),
+          }));
+        setTasks(computeParentPhaseRollups(generateWbsNumbers(nextTasks)));
+        setEditingTask(null);
+        if (user) {
+          await deleteTaskFromFirestore(project.id, task.id);
+        }
+        showToast(`Đã xóa "${task.title}"`);
+      },
+    });
+  };
+
+  const handleQuickProgressChange = async (taskId: string, progress: number) => {
+    const nextTasks = computeParentPhaseRollups(
+      tasks.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              progress,
+              agileStatus:
+                progress >= 100
+                  ? 'done'
+                  : t.agileStatus === 'done'
+                    ? 'in_progress'
+                    : t.agileStatus,
+            }
+          : t
+      )
+    );
+    setTasks(nextTasks);
+    const changed = nextTasks.find((t) => t.id === taskId);
+    if (user && changed) {
+      await saveSingleTaskToFirestore(user.uid, project.id, changed, false);
+    }
+  };
+
+  const handleToggleCheckpointChecked = async (taskId: string) => {
+    const nextTasks = computeParentPhaseRollups(
+      tasks.map((t) =>
+        t.id === taskId ? { ...t, checkpointChecked: !t.checkpointChecked } : t
+      )
+    );
+    setTasks(nextTasks);
+    const changed = nextTasks.find((t) => t.id === taskId);
+    if (changed) {
+      showToast(
+        changed.checkpointChecked
+          ? `Đã xác nhận check CP "${changed.title}"`
+          : `Đã bỏ đánh dấu check "${changed.title}"`
+      );
+      if (user) {
+        await saveSingleTaskToFirestore(user.uid, project.id, changed, false);
+      }
+    }
+  };
+
+  const handleCheckAllUrgentCheckpoints = async () => {
+    const urgentIds = new Set(cpAlerts.filter((a) => a.needsCheck).map((a) => a.task.id));
+    if (urgentIds.size === 0) return;
+    const nextTasks = computeParentPhaseRollups(
+      tasks.map((t) => (urgentIds.has(t.id) ? { ...t, checkpointChecked: true } : t))
+    );
+    setTasks(nextTasks);
+    setShowCpAlertModal(false);
+    showToast(`Đã xác nhận kiểm tra ${urgentIds.size} mốc Checkpoint sắp đến hạn.`);
+    if (user) {
+      await saveProjectAndTasksToFirestore(user.uid, project, nextTasks, false);
+    }
+  };
+
+  const handleMoveAgileStatus = async (taskId: string, status: AgileStatus) => {
+    const nextTasks = computeParentPhaseRollups(
+      tasks.map((t) => {
+        if (t.id !== taskId) return t;
+        const progress =
+          status === 'done'
+            ? 100
+            : status === 'backlog' && t.progress === 100
+              ? 0
+              : status === 'in_progress' && t.progress === 0
+                ? 25
+                : t.progress;
+        return { ...t, agileStatus: status, progress };
+      })
+    );
+    setTasks(nextTasks);
+    const changed = nextTasks.find((t) => t.id === taskId);
+    if (user && changed) {
+      await saveSingleTaskToFirestore(user.uid, project.id, changed, false);
+    }
+  };
+
+  const handleAttachTaskSheet = async (taskId: string, rawUrl: string, rawLabel?: string) => {
+    const check = normalizeGoogleSheetUrl(rawUrl);
+    if (!check.valid) {
+      showToast(check.error || 'Link Google Sheet không hợp lệ.');
+      return;
+    }
+    const cleanLabel = (rawLabel || '').trim().slice(0, 80);
+    const nextTasks = computeParentPhaseRollups(
+      tasks.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              googleSheetUrl: check.url || undefined,
+              googleSheetLabel: check.url ? cleanLabel || check.defaultLabel : undefined,
+            }
+          : t
+      )
+    );
+    setTasks(nextTasks);
+    const changed = nextTasks.find((t) => t.id === taskId);
+    if (changed) {
+      showToast(
+        check.url
+          ? `Đã đính kèm Google Sheet cho "${changed.title}"`
+          : `Đã gỡ link Google Sheet của "${changed.title}"`
+      );
+      if (user) {
+        await saveSingleTaskToFirestore(user.uid, project.id, changed, false);
+      }
+    }
+  };
+
+  const handleRunRiskPrediction = async () => {
+    setIsPredictingRisks(true);
+    setAiRiskError(null);
+    try {
+      const res = await fetch('/api/ai/predict-risks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectName: project.name,
+          referenceDate: referenceDateIso,
+          tasks,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Không thể chạy dự đoán rủi ro AI.');
+      }
+
+      const nextRisks: Record<string, RiskAssessment> = { ...risks };
+      for (const item of data.assessments as RiskAssessment[]) {
+        nextRisks[item.taskId] = item;
+      }
+      setRisks(nextRisks);
+      showToast(`AI đã chấm điểm rủi ro cho ${data.assessments.length} hạng mục.`);
+
+      if (user && Array.isArray(data.assessments)) {
+        await saveRiskAssessmentsToFirestore(user.uid, project.id, data.assessments);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Lỗi kết nối AI Decisions.';
+      setAiRiskError(msg);
+      showToast(msg);
+    } finally {
+      setIsPredictingRisks(false);
+    }
+  };
+
+  const handleGenerateReport = async () => {
+    setIsGeneratingReport(true);
+    setReportError(null);
+    try {
+      const res = await fetch('/api/ai/auto-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project,
+          tasks,
+          riskAssessments: risks,
+          metrics,
+          referenceDate: referenceDateIso,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Không thể tạo báo cáo tự động.');
+      }
+
+      const newReport: AutoReport = {
+        id: `rep_${Date.now()}`,
+        projectId: project.id,
+        title: data.title,
+        executiveSummary: data.executiveSummary,
+        completionRate: metrics.overallProgress,
+        atRiskCount: metrics.highRiskTasks,
+        upcomingCpCount: metrics.upcomingCheckpoints,
+        createdAt: data.createdAt || new Date().toISOString(),
+      };
+      setReports((prev) => [newReport, ...prev]);
+      showToast('Đã tạo báo cáo nhận xét AI từ số liệu thực tế.');
+
+      if (user) {
+        await saveReportToFirestore(user.uid, project.id, newReport);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Lỗi tạo báo cáo AI.';
+      setReportError(msg);
+      showToast(msg);
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  };
+
+  const handleDownloadExcel = () => {
+    exportProjectToExcel(
+      project,
+      tasks,
+      risks,
+      metrics,
+      referenceDateIso,
+      reports[0]?.executiveSummary,
+      realReport,
+      calendarEvents.length
+    );
+    showToast('Đã tải xuống file Excel (.xlsx) với số liệu thực tế.');
+  };
+
+  const handleExportCsv = () => {
+    const csv = tasksToCsvString(tasks);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `OPM_Tracking_Action_${referenceDateIso}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Đã xuất file CSV bảng Tình trạng & Action.');
+  };
+
+  // --- Workspace Mutating Actions (ALL wrapped with ConfirmActionModal) ---
+  const handleCreateCalendarReminder = (task: TimelineTask) => {
+    if (!accessToken) return;
+    const cpDate = task.checkpointDate || task.plannedFinish;
+    setConfirmConfig({
+      title: 'Tạo sự kiện nhắc Checkpoint trên Google Calendar?',
+      description: `Ứng dụng sẽ tạo 1 sự kiện nhắc kiểm tra "${task.title}" vào ngày ${cpDate} (09:00–10:00, nhắc trước 24h & 60p) trên lịch "${calendarId}".`,
+      targetLabel: `[CP Check] ${task.wbs} ${task.title} · Ngày ${cpDate}`,
+      confirmText: 'Tạo sự kiện Calendar',
+      onConfirm: async () => {
+        const created = await createCheckpointCalendarEvent(
+          accessToken,
+          {
+            title: `${task.wbs} ${task.title}`,
+            description: `Kiểm tra Checkpoint (${project.name}). Phụ trách: ${task.assignee}. Tiến độ: ${task.progress}%.`,
+            dateIso: cpDate,
+          },
+          calendarId
+        );
+        const nextTasks = tasks.map((t) =>
+          t.id === task.id ? { ...t, googleCalendarEventId: created.id } : t
+        );
+        setTasks(nextTasks);
+        if (user) {
+          const updated = nextTasks.find((t) => t.id === task.id);
+          if (updated) await saveSingleTaskToFirestore(user.uid, project.id, updated, false);
+        }
+        const range = getMonthRange(cpDate);
+        void handleRefreshCalendar(range.startIso, range.endIso, calendarId);
+        showToast(`Đã tạo nhắc lịch Google Calendar cho "${task.title}"`);
+      },
+    });
+  };
+
+  const handleUpdateCalendarReminder = (task: TimelineTask) => {
+    if (!accessToken || !task.googleCalendarEventId) return;
+    const cpDate = task.checkpointDate || task.plannedFinish;
+    setConfirmConfig({
+      title: 'Cập nhật sự kiện Checkpoint trên Google Calendar?',
+      description: `Cập nhật lại tiêu đề, tiến độ (${task.progress}%) và ngày ${cpDate} cho sự kiện đã liên kết trên lịch "${calendarId}".`,
+      targetLabel: `[CP Check] ${task.wbs} ${task.title} · Ngày ${cpDate}`,
+      confirmText: 'Cập nhật Google Calendar',
+      onConfirm: async () => {
+        await updateCheckpointCalendarEvent(
+          accessToken,
+          task.googleCalendarEventId!,
+          {
+            title: `${task.wbs} ${task.title}`,
+            description: `Kiểm tra Checkpoint (${project.name}). Phụ trách: ${task.assignee}. Tiến độ: ${task.progress}%. Trạng thái check: ${
+              task.checkpointChecked ? 'Đã check' : 'Chưa check'
+            }.`,
+            dateIso: cpDate,
+          },
+          calendarId
+        );
+        const range = getMonthRange(cpDate);
+        void handleRefreshCalendar(range.startIso, range.endIso, calendarId);
+        showToast(`Đã cập nhật Google Calendar cho "${task.title}"`);
+      },
+    });
+  };
+
+  const handleDeleteCalendarReminder = (task: TimelineTask) => {
+    if (!accessToken || !task.googleCalendarEventId) return;
+    const cpDate = task.checkpointDate || task.plannedFinish;
+    setConfirmConfig({
+      title: 'Xóa sự kiện khỏi Google Calendar?',
+      description: `Sự kiện nhắc Checkpoint "${task.title}" sẽ bị xóa khỏi Google Calendar "${calendarId}" (hạng mục trong OPM Tracking vẫn giữ nguyên).`,
+      targetLabel: `${task.wbs} · ${task.title}`,
+      confirmText: 'Xóa khỏi Calendar',
+      isDestructive: true,
+      onConfirm: async () => {
+        await deleteCheckpointCalendarEvent(accessToken, task.googleCalendarEventId!, calendarId);
+        const nextTasks = tasks.map((t) =>
+          t.id === task.id ? { ...t, googleCalendarEventId: undefined } : t
+        );
+        setTasks(nextTasks);
+        if (user) {
+          const updated = nextTasks.find((t) => t.id === task.id);
+          if (updated) await saveSingleTaskToFirestore(user.uid, project.id, updated, false);
+        }
+        const range = getMonthRange(cpDate);
+        void handleRefreshCalendar(range.startIso, range.endIso, calendarId);
+        showToast(`Đã gỡ lịch Google Calendar của "${task.title}"`);
+      },
+    });
+  };
+
+  const handleSyncAllCheckpointsToCalendar = () => {
+    if (!accessToken) return;
+    const unsynced = tasks.filter(
+      (t) => !t.isPhase && (t.isCheckpoint || Boolean(t.checkpointDate)) && !t.googleCalendarEventId
+    );
+    if (unsynced.length === 0) {
+      showToast('Tất cả Checkpoint đã được đồng bộ với Google Calendar.');
+      return;
+    }
+    setConfirmConfig({
+      title: `Đồng bộ ${unsynced.length} Checkpoint lên Google Calendar?`,
+      description: `Ứng dụng sẽ lần lượt tạo ${unsynced.length} sự kiện nhắc Checkpoint trên lịch "${calendarId}" của tài khoản Google đang đăng nhập.`,
+      targetLabel: unsynced
+        .slice(0, 4)
+        .map((c) => `${c.wbs} ${c.title}`)
+        .join(', '),
+      confirmText: `Đồng bộ ${unsynced.length} Checkpoint`,
+      onConfirm: async () => {
+        const updatedMap = new Map<string, string>();
+        for (const cp of unsynced) {
+          const cpDate = cp.checkpointDate || cp.plannedFinish;
+          const created = await createCheckpointCalendarEvent(
+            accessToken,
+            {
+              title: `${cp.wbs} ${cp.title}`,
+              description: `Kiểm tra Checkpoint (${project.name}). Phụ trách: ${cp.assignee}. Tiến độ: ${cp.progress}%.`,
+              dateIso: cpDate,
+            },
+            calendarId
+          );
+          updatedMap.set(cp.id, created.id);
+        }
+        const nextTasks = tasks.map((t) =>
+          updatedMap.has(t.id) ? { ...t, googleCalendarEventId: updatedMap.get(t.id) } : t
+        );
+        setTasks(nextTasks);
+        if (user) {
+          await saveProjectAndTasksToFirestore(user.uid, project, nextTasks, false);
+        }
+        const range = getMonthRange(referenceDateIso);
+        void handleRefreshCalendar(range.startIso, range.endIso, calendarId);
+        showToast(`Đã đồng bộ ${unsynced.length} Checkpoint lên Google Calendar.`);
+      },
+    });
+  };
+
+  const handleImportCalendarEvents = async (eventsToImport: GoogleCalendarEventItem[]) => {
+    const newCpTasks = calendarEventsToCheckpointTasks(
+      eventsToImport,
+      tasks,
+      project.id,
+      user?.uid || project.ownerId,
+      user?.displayName || 'Chưa giao',
+      project.activeSprint
+    );
+    if (newCpTasks.length === 0) {
+      showToast('Các sự kiện được chọn đã tồn tại trong danh sách Checkpoint.');
+      return;
+    }
+    const merged = computeParentPhaseRollups(generateWbsNumbers([...tasks, ...newCpTasks]));
+    setTasks(merged);
+    if (user) {
+      await saveProjectAndTasksToFirestore(user.uid, project, merged, false);
+    }
+    showToast(`Đã nhập ${newCpTasks.length} sự kiện Google Calendar thành Checkpoint.`);
+  };
+
+  const handlePushToGoogleTasks = (task: TimelineTask, taskListId = '@default') => {
+    if (!accessToken) return;
+    setConfirmConfig({
+      title: 'Tạo công việc mới trên Google Tasks?',
+      description: `Ứng dụng sẽ thêm hạng mục "${task.title}" (hạn ${task.plannedFinish}) vào danh sách Google Tasks đã chọn.`,
+      targetLabel: `${task.wbs} · ${task.title} (Hạn: ${task.plannedFinish})`,
+      confirmText: 'Thêm vào Google Tasks',
+      onConfirm: async () => {
+        const created = await createGoogleTask(accessToken, taskListId, {
+          title: `[${task.wbs}] ${task.title}`,
+          notes: `Dự án: ${project.name} | Sprint: ${task.sprint} | Phụ trách: ${task.assignee}`,
+          dueIso: task.checkpointDate || task.plannedFinish,
+        });
+        const nextTasks = tasks.map((t) =>
+          t.id === task.id ? { ...t, googleTaskId: created.id } : t
+        );
+        setTasks(nextTasks);
+        if (user) {
+          const updated = nextTasks.find((t) => t.id === task.id);
+          if (updated) await saveSingleTaskToFirestore(user.uid, project.id, updated, false);
+        }
+        showToast(`Đã đẩy "${task.title}" sang Google Tasks`);
+      },
+    });
+  };
+
+  const handleToggleGoogleTaskDone = (taskListId: string, googleTask: GoogleTaskItem) => {
+    if (!accessToken) return;
+    const willComplete = googleTask.status !== 'completed';
+    setConfirmConfig({
+      title: 'Cập nhật trạng thái trên Google Tasks?',
+      description: `Bạn có chắc muốn đánh dấu "${googleTask.title}" là ${
+        willComplete ? 'Hoàn thành' : 'Cần làm'
+      } trên Google Tasks không?`,
+      targetLabel: googleTask.title,
+      confirmText: 'Cập nhật Google Task',
+      onConfirm: async () => {
+        await toggleGoogleTaskCompletion(accessToken, taskListId, googleTask.id, willComplete);
+        showToast(`Đã cập nhật Google Task "${googleTask.title}"`);
+      },
+    });
+  };
+
+  const handleImportFromSheet = async (
+    spreadsheetId: string,
+    sheetTitle: string,
+    tabName: string
+  ) => {
+    if (!accessToken) return;
+    try {
+      const rows = await readSheetValues(accessToken, spreadsheetId, tabName);
+      const imported = parseSheetRowsToTasks(
+        rows,
+        project.id,
+        user?.uid || project.ownerId,
+        referenceDateIso
+      );
+      if (imported.length === 0) {
+        showToast(`Tab "${tabName}" không có dòng dữ liệu hợp lệ.`);
+        return;
+      }
+      const normalized = computeParentPhaseRollups(generateWbsNumbers(imported));
+      setTasks(normalized);
+      const nextProj: ProjectConfig = {
+        ...project,
+        linkedSheetId: spreadsheetId,
+        linkedSheetName: `${sheetTitle} (${tabName})`,
+        lastSyncedAt: new Date().toISOString(),
+      };
+      setProject(nextProj);
+      if (user) {
+        await saveProjectAndTasksToFirestore(user.uid, nextProj, normalized, false);
+      }
+      showToast(`Đã nhập ${normalized.length} hạng mục thực tế từ Google Sheet "${sheetTitle}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lỗi đọc Google Sheet.');
+    }
+  };
+
+  const handlePushToSheet = (spreadsheetId: string, sheetTitle: string, tabName: string) => {
+    if (!accessToken) return;
+    const rows = tasksToSheetRows(tasks, risks);
+    setConfirmConfig({
+      title: 'Ghi dữ liệu Timeline lên Google Sheet?',
+      description: `Thao tác này sẽ cập nhật ${rows.length} dòng (WBS, tiến độ, ngày Checkpoint và điểm rủi ro AI) vào tab "${tabName}" của bảng tính "${sheetTitle}".`,
+      targetLabel: `${sheetTitle} → ${tabName}!A1`,
+      confirmText: 'Đồng bộ lên Sheet',
+      onConfirm: async () => {
+        await writeSheetValues(accessToken, spreadsheetId, tabName, rows);
+        const nextProj: ProjectConfig = {
+          ...project,
+          linkedSheetId: spreadsheetId,
+          linkedSheetName: `${sheetTitle} (${tabName})`,
+          lastSyncedAt: new Date().toISOString(),
+        };
+        setProject(nextProj);
+        if (user) {
+          await saveProjectAndTasksToFirestore(user.uid, nextProj, tasks, false);
+        }
+        showToast(`Đã đồng bộ ${tasks.length} hạng mục lên "${sheetTitle}"`);
+      },
+    });
+  };
+
+  const handleSyncReportTabToSheet = (
+    spreadsheetId: string,
+    sheetTitle: string,
+    reportTabName: string
+  ) => {
+    if (!accessToken) return;
+    const reportRows = reportToSheetRows(
+      project,
+      metrics,
+      realReport,
+      calendarEvents.length,
+      reports[0]?.executiveSummary
+    );
+    const cpRows = checkpointsToSheetRows(tasks, referenceDateIso, project.checkpointAlertDays);
+    setConfirmConfig({
+      title: 'Xuất Báo cáo thực tế & Lịch Checkpoint lên Google Sheet?',
+      description: `Ứng dụng sẽ tạo/cập nhật tab "${reportTabName}" và "Lich_Checkpoint_Calendar" trên bảng tính "${sheetTitle}" với số liệu thực tế hiện tại.`,
+      targetLabel: `${sheetTitle} → ${reportTabName} & Lich_Checkpoint_Calendar`,
+      confirmText: 'Xuất báo cáo lên Sheet',
+      onConfirm: async () => {
+        await ensureAndWriteSheetTab(accessToken, spreadsheetId, reportTabName, reportRows);
+        await ensureAndWriteSheetTab(
+          accessToken,
+          spreadsheetId,
+          'Lich_Checkpoint_Calendar',
+          cpRows
+        );
+        const nextProj: ProjectConfig = {
+          ...project,
+          linkedSheetId: spreadsheetId,
+          linkedSheetName: `${sheetTitle} (${reportTabName})`,
+          lastSyncedAt: new Date().toISOString(),
+        };
+        setProject(nextProj);
+        if (user) {
+          await saveProjectAndTasksToFirestore(user.uid, nextProj, [], false);
+        }
+        showToast(`Đã đồng bộ báo cáo thực tế & lịch CP lên "${sheetTitle}"`);
+      },
+    });
+  };
+
+  const handleCreateNewLinkedSheet = (title: string) => {
+    if (!accessToken || !title.trim()) return;
+    const timelineRows = tasksToSheetRows(tasks, risks);
+    const reportRows = reportToSheetRows(
+      project,
+      metrics,
+      realReport,
+      calendarEvents.length,
+      reports[0]?.executiveSummary
+    );
+    const cpRows = checkpointsToSheetRows(tasks, referenceDateIso, project.checkpointAlertDays);
+
+    setConfirmConfig({
+      title: 'Tạo Google Sheet 3 tab mới trên Google Drive?',
+      description: `Ứng dụng sẽ tạo bảng tính "${title.trim()}" gồm 3 tab thực tế: Timeline_WBS (${timelineRows.length} dòng), BaoCao_ThucTe và Lich_Checkpoint_Calendar.`,
+      targetLabel: title.trim(),
+      confirmText: 'Tạo Google Sheet',
+      onConfirm: async () => {
+        const meta = await createLinkedSpreadsheet(accessToken, title.trim(), [
+          { title: 'Timeline_WBS', rows: timelineRows },
+          { title: 'BaoCao_ThucTe', rows: reportRows },
+          { title: 'Lich_Checkpoint_Calendar', rows: cpRows },
+        ]);
+        const nextProj: ProjectConfig = {
+          ...project,
+          linkedSheetId: meta.spreadsheetId,
+          linkedSheetName: `${meta.title} (Timeline_WBS)`,
+          lastSyncedAt: new Date().toISOString(),
+        };
+        setProject(nextProj);
+        if (user) {
+          await saveProjectAndTasksToFirestore(user.uid, nextProj, tasks, false);
+        }
+        showToast(`Đã tạo và liên kết Google Sheet "${meta.title}"`);
+      },
+    });
+  };
+
+  const runConfirmedAction = async () => {
+    if (!confirmConfig) return;
+    setConfirmBusy(true);
+    try {
+      await confirmConfig.onConfirm();
+      setConfirmConfig(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Thao tác thất bại.');
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const navItems: { id: ActiveTab; label: string; icon: typeof GanttChartSquare }[] = [
+    { id: 'gantt', label: 'Gantt & WBS', icon: GanttChartSquare },
+    { id: 'dashboard', label: 'Tổng quan', icon: BarChart3 },
+    { id: 'calendar', label: 'Lịch CP', icon: CalendarClock },
+    { id: 'reports', label: 'Báo cáo & Sheets', icon: FileSpreadsheet },
+  ];
+
+  const urgentCpCount = cpAlerts.filter((a) => a.needsCheck).length;
+
+  if (!enteredWorkspace) {
+    return (
+      <>
+        <WelcomeScreen
+          loading={isLoggingIn}
+          onGoogleLogin={() => void handleGoogleLogin()}
+          onContinueOffline={() => setEnteredWorkspace(true)}
+        />
+        {toastMessage && (
+          <div
+            role="status"
+            className="fixed bottom-5 right-5 z-40 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-md shadow-lg max-w-sm"
+          >
+            {toastMessage}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  const linkedProjectSheetUrl = project.linkedSheetId
+    ? `https://docs.google.com/spreadsheets/d/${project.linkedSheetId}/edit`
+    : '';
+
+  return (
+    <div className="min-h-screen h-screen flex flex-col bg-slate-50/80 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
+      {/* Top Bar (Strict 3-Zone Contract) */}
+      <header className="h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-6 shrink-0">
+        {/* Zone 1: Brand Title + Active Project */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="text-base font-bold font-display tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
+            OPM Tracking
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">
+            /
+          </span>
+
+          {editingProjectMeta ? (
+            <div className="hidden sm:flex items-center gap-1.5">
+              <input
+                type="text"
+                value={projectNameDraft}
+                onChange={(e) => setProjectNameDraft(e.target.value)}
+                aria-label="Tên dự án"
+                className="px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded w-40 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+              <input
+                type="text"
+                value={projectSprintDraft}
+                onChange={(e) => setProjectSprintDraft(e.target.value)}
+                aria-label="Sprint hiện tại"
+                className="px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded w-24 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSaveProjectMeta()}
+                aria-label="Lưu tên dự án"
+                className="p-1 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded"
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingProjectMeta(false)}
+                aria-label="Hủy sửa tên dự án"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingProjectMeta(true)}
+              title="Nhấp để đổi tên dự án & Sprint"
+              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white truncate max-w-[230px]"
+            >
+              <span className="truncate">{project.name}</span>
+              <Pencil className="w-3 h-3 text-slate-400 shrink-0" />
+            </button>
+          )}
+        </div>
+
+        {/* Zone 2: Single-line Navigation Links */}
+        <nav className="hidden md:flex items-center gap-6" aria-label="Điều hướng chính">
+          {navItems.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'border-blue-600 text-slate-900 dark:text-white'
+                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {item.label}
+                {item.id === 'calendar' && urgentCpCount > 0 && (
+                  <span className="ml-1.5 font-mono-tabular text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                    ({urgentCpCount})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Account / Primary Action */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {user && accessToken ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-600 dark:text-slate-300 hidden lg:inline max-w-[160px] truncate">
+                {user.displayName || user.email}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                aria-label="Đăng xuất Google"
+                title="Đăng xuất Google"
+                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-md"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <GoogleSignInButton loading={isLoggingIn} onClick={() => void handleGoogleLogin()} />
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleOpenAddTask(false)}
+            aria-label="Thêm hạng mục"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Thêm hạng mục</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Body Layout: Full-Width Main Viewport (no duplicate left sidebar rail) */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Main Viewport */}
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
+          {activeTab === 'gantt' && (
+            <GanttWorkspace
+              tasks={tasks}
+              risks={risks}
+              cpAlerts={cpAlerts}
+              referenceDateIso={referenceDateIso}
+              alertWindowDays={project.checkpointAlertDays}
+              theme={theme}
+              isPredictingRisks={isPredictingRisks}
+              phaseFilter={ganttPhaseFilter}
+              linkedSheetId={project.linkedSheetId}
+              linkedSheetName={project.linkedSheetName}
+              calendarConnected={Boolean(accessToken)}
+              calendarEventsCount={calendarEvents.length}
+              onPhaseFilterChange={setGanttPhaseFilter}
+              onSelectTask={(t) => {
+                setIsNewTask(false);
+                setEditingTask(t);
+              }}
+              onQuickProgressChange={(id, p) => void handleQuickProgressChange(id, p)}
+              onChangeTaskStatus={(id, status) => void handleMoveAgileStatus(id, status)}
+              onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
+              onAttachTaskSheet={(id, url, label) => void handleAttachTaskSheet(id, url, label)}
+              onAddTask={handleOpenAddTask}
+              onAlertWindowChange={(days) =>
+                setProject((prev) => ({ ...prev, checkpointAlertDays: days }))
+              }
+              onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              onOpenCpAlertModal={() => setShowCpAlertModal(true)}
+              onRunRiskPrediction={() => void handleRunRiskPrediction()}
+              onDownloadExcel={handleDownloadExcel}
+              onExportCsv={handleExportCsv}
+              onJumpToCalendar={() => setActiveTab('calendar')}
+              onJumpToSheets={() => setActiveTab('reports')}
+              onJumpToDashboard={() => setActiveTab('dashboard')}
+            />
+          )}
+
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              projectTitle={project.name}
+              activeSprint={project.activeSprint}
+              tasks={tasks}
+              risks={risks}
+              metrics={metrics}
+              cpAlerts={cpAlerts}
+              isPredictingRisks={isPredictingRisks}
+              aiError={aiRiskError}
+              onRunRiskPrediction={() => void handleRunRiskPrediction()}
+              onSelectTask={(t) => {
+                setIsNewTask(false);
+                setEditingTask(t);
+              }}
+              onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
+              onJumpToGantt={(phaseId) => {
+                setGanttPhaseFilter(phaseId || 'ALL');
+                setActiveTab('gantt');
+              }}
+              onJumpToCalendar={() => setActiveTab('calendar')}
+              onJumpToSheets={() => setActiveTab('reports')}
+              onOpenCpAlertModal={() => setShowCpAlertModal(true)}
+            />
+          )}
+
+          {activeTab === 'calendar' && (
+            <CheckpointCalendarView
+              tasks={tasks}
+              cpAlerts={cpAlerts}
+              referenceDateIso={referenceDateIso}
+              alertWindowDays={project.checkpointAlertDays}
+              user={user}
+              accessToken={accessToken}
+              calendarId={calendarId}
+              calendarEvents={calendarEvents}
+              loadingCalendar={loadingCalendar}
+              calendarError={calendarError}
+              calendarLastSyncedAt={calendarLastSyncedAt}
+              onAlertWindowChange={(days) =>
+                setProject((prev) => ({ ...prev, checkpointAlertDays: days }))
+              }
+              onCalendarIdChange={(nextId) => setCalendarId(nextId)}
+              onGoogleLogin={() => void handleGoogleLogin()}
+              onRefreshCalendar={(s, e) => void handleRefreshCalendar(s, e, calendarId)}
+              onSelectTask={(t) => {
+                setIsNewTask(false);
+                setEditingTask(t);
+              }}
+              onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
+              onCreateCalendarReminder={handleCreateCalendarReminder}
+              onUpdateCalendarReminder={handleUpdateCalendarReminder}
+              onDeleteCalendarReminder={handleDeleteCalendarReminder}
+              onSyncAllCheckpointsToCalendar={handleSyncAllCheckpointsToCalendar}
+              onImportCalendarEvents={(evs) => void handleImportCalendarEvents(evs)}
+              onJumpToGantt={() => setActiveTab('gantt')}
+            />
+          )}
+
+          {activeTab === 'reports' && (
+            <ReportsAndSheetsView
+              project={project}
+              tasks={tasks}
+              risks={risks}
+              metrics={metrics}
+              realReport={realReport}
+              reports={reports}
+              user={user}
+              accessToken={accessToken}
+              calendarEvents={calendarEvents}
+              loadingCalendar={loadingCalendar}
+              isGeneratingReport={isGeneratingReport}
+              reportError={reportError}
+              onGoogleLogin={() => void handleGoogleLogin()}
+              onGenerateReport={() => void handleGenerateReport()}
+              onDownloadExcel={handleDownloadExcel}
+              onImportFromSheet={(id, title, tab) => void handleImportFromSheet(id, title, tab)}
+              onPushToSheet={handlePushToSheet}
+              onSyncReportTabToSheet={handleSyncReportTabToSheet}
+              onCreateNewLinkedSheet={handleCreateNewLinkedSheet}
+              onRefreshCalendar={() => void handleRefreshCalendar(undefined, undefined, calendarId)}
+              onSyncAllCheckpointsToCalendar={handleSyncAllCheckpointsToCalendar}
+              onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
+              onSelectTask={(t) => {
+                setIsNewTask(false);
+                setEditingTask(t);
+              }}
+              onJumpToGantt={() => setActiveTab('gantt')}
+              onJumpToCalendar={() => setActiveTab('calendar')}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Nav */}
+      <nav
+        className="md:hidden bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-around py-1.5 shrink-0"
+        aria-label="Điều hướng di động"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium ${
+                active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="whitespace-nowrap">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Task Detail Drawer */}
+      <TaskModalDrawer
+        task={editingTask}
+        allTasks={tasks}
+        isNew={isNewTask}
+        referenceDateIso={referenceDateIso}
+        hasWorkspaceToken={Boolean(accessToken)}
+        linkedProjectSheetUrl={linkedProjectSheetUrl}
+        linkedProjectSheetName={project.linkedSheetName}
+        onClose={() => setEditingTask(null)}
+        onSave={(updated, isNew) => void handleSaveTask(updated, isNew)}
+        onDelete={handleDeleteTask}
+        onQuickCreatePhase={handleQuickCreatePhase}
+        onSyncCalendar={handleCreateCalendarReminder}
+        onSyncGoogleTask={(t) => handlePushToGoogleTasks(t, '@default')}
+      />
+
+      {/* Full-Screen Checkpoint Alert Overlay */}
+      <CheckpointAlertModal
+        open={showCpAlertModal}
+        projectName={project.name}
+        referenceDateIso={referenceDateIso}
+        alerts={cpAlerts}
+        allTasks={tasks}
+        alertWindowDays={project.checkpointAlertDays}
+        hasWorkspaceToken={Boolean(accessToken)}
+        onClose={handleCloseCpAlertModal}
+        onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
+        onCheckAllUrgent={() => void handleCheckAllUrgentCheckpoints()}
+        onSelectTask={(t) => {
+          setIsNewTask(false);
+          setEditingTask(t);
+        }}
+        onSyncCalendar={handleCreateCalendarReminder}
+        onJumpToCalendar={() => setActiveTab('calendar')}
+      />
+
+      {/* User Confirmation Dialog for Workspace/Delete Operations */}
+      <ConfirmActionModal
+        config={confirmConfig}
+        busy={confirmBusy}
+        onCancel={() => setConfirmConfig(null)}
+        onProceed={() => void runConfirmedAction()}
+      />
+
+      {/* Toast Feedback */}
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-16 md:bottom-5 right-5 z-40 bg-slate-900 dark:bg-slate-800 text-white border border-transparent dark:border-slate-700 text-xs font-medium px-4 py-2.5 rounded-md shadow-lg max-w-sm"
+        >
+          {toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <WorkspaceApp />
+    </ErrorBoundary>
+  );
+}

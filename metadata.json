@@ -1,0 +1,6 @@
+{
+  "name": "OPM Tracking — Agile Timeline & Gantt Tracker",
+  "description": "Quản lý tiến độ dự án Agile với biểu đồ Gantt, cảnh báo Checkpoint trên Calendar, dự đoán rủi ro chậm tiến độ bằng AI, xuất Excel và đồng bộ Google Workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

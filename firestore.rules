@@ -1,0 +1,215 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isProjectOwner(projectId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidProject(data) {
+      return data.id is string && isValidId(data.id) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        data.activeSprint is string && data.activeSprint.size() >= 1 && data.activeSprint.size() <= 60 &&
+        data.checkpointAlertDays is number && data.checkpointAlertDays >= 1 && data.checkpointAlertDays <= 30 &&
+        (!('linkedSheetId' in data) || (data.linkedSheetId is string && data.linkedSheetId.size() <= 180)) &&
+        (!('linkedSheetName' in data) || (data.linkedSheetName is string && data.linkedSheetName.size() <= 160)) &&
+        (!('linkedSheetRange' in data) || (data.linkedSheetRange is string && data.linkedSheetRange.size() <= 80)) &&
+        (!('lastSyncedAt' in data) || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPredecessors(list) {
+      return list is list &&
+        list.size() <= 10 &&
+        (list.size() == 0 || (list[0] is string && isValidId(list[0])));
+    }
+
+    function isValidActionHistory(list) {
+      return list is list &&
+        list.size() <= 30 &&
+        (list.size() == 0 || (list[0] is string && list[0].size() <= 300));
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string &&
+        val.size() <= 500 &&
+        (val.size() == 0 || val.matches('^https://.*'));
+    }
+
+    function isValidTask(data, projectId) {
+      return data.id is string && isValidId(data.id) &&
+        data.projectId is string && data.projectId == projectId && isValidId(data.projectId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.wbs is string && data.wbs.size() >= 1 && data.wbs.size() <= 24 &&
+        (!('taskCode' in data) || (data.taskCode is string && data.taskCode.size() <= 40)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 80)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.phaseColor in ['cyan', 'emerald', 'slate', 'orange', 'indigo'] &&
+        data.parentId is string && data.parentId.size() <= 128 &&
+        data.isPhase is bool &&
+        data.isCheckpoint is bool &&
+        data.checkpointDate is string && data.checkpointDate.size() <= 20 &&
+        data.checkpointChecked is bool &&
+        (!('cpLabel' in data) || (data.cpLabel is string && data.cpLabel.size() <= 160)) &&
+        (!('actionHistory' in data) || isValidActionHistory(data.actionHistory)) &&
+        data.plannedStart is string && data.plannedStart.size() >= 10 && data.plannedStart.size() <= 20 &&
+        data.plannedFinish is string && data.plannedFinish.size() >= 10 && data.plannedFinish.size() <= 20 &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        data.assignee is string && data.assignee.size() <= 80 &&
+        data.sprint is string && data.sprint.size() <= 40 &&
+        data.agileStatus in ['backlog', 'in_progress', 'cp_review', 'delayed', 'done'] &&
+        data.storyPoints is number && data.storyPoints >= 0 && data.storyPoints <= 100 &&
+        isValidPredecessors(data.predecessorIds) &&
+        (!('googleTaskId' in data) || (data.googleTaskId is string && data.googleTaskId.size() <= 160)) &&
+        (!('googleCalendarEventId' in data) || (data.googleCalendarEventId is string && data.googleCalendarEventId.size() <= 160)) &&
+        (!('googleSheetUrl' in data) || isValidOptionalUrl(data.googleSheetUrl)) &&
+        (!('googleSheetLabel' in data) || (data.googleSheetLabel is string && data.googleSheetLabel.size() <= 80)) &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRiskAssessment(data, projectId) {
+      return data.id is string && isValidId(data.id) &&
+        data.projectId is string && data.projectId == projectId && isValidId(data.projectId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.missProbability is number && data.missProbability >= 0 && data.missProbability <= 1 &&
+        data.severityScore is number && data.severityScore >= 0 && data.severityScore <= 3 &&
+        data.severityLabel is string && data.severityLabel.size() >= 1 && data.severityLabel.size() <= 80 &&
+        data.recommendedAction is string && data.recommendedAction.size() >= 1 && data.recommendedAction.size() <= 60 &&
+        data.confidence is number && data.confidence >= 0 && data.confidence <= 1 &&
+        data.evaluatedAt is timestamp;
+    }
+
+    function isValidReport(data, projectId) {
+      return data.id is string && isValidId(data.id) &&
+        data.projectId is string && data.projectId == projectId && isValidId(data.projectId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 4000 &&
+        data.completionRate is number && data.completionRate >= 0 && data.completionRate <= 100 &&
+        data.atRiskCount is number && data.atRiskCount >= 0 && data.atRiskCount <= 10000 &&
+        data.upcomingCpCount is number && data.upcomingCpCount >= 0 && data.upcomingCpCount <= 10000 &&
+        data.createdAt is timestamp;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(projectId) &&
+        incoming().id == projectId &&
+        incoming().keys().hasAll(['id', 'ownerId', 'name', 'activeSprint', 'checkpointAlertDays', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'ownerId', 'name', 'description', 'activeSprint', 'checkpointAlertDays', 'linkedSheetId', 'linkedSheetName', 'linkedSheetRange', 'lastSyncedAt', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isValidProject(incoming());
+      allow update: if isVerified() &&
+        isValidId(projectId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidProject(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'activeSprint', 'checkpointAlertDays', 'linkedSheetId', 'linkedSheetName', 'linkedSheetRange', 'lastSyncedAt', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(projectId) && isValidId(taskId) && isProjectOwner(projectId);
+        allow list: if isValidId(projectId) && isProjectOwner(projectId);
+        allow create: if isVerified() &&
+          isValidId(projectId) &&
+          isValidId(taskId) &&
+          incoming().id == taskId &&
+          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'wbs', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'projectId', 'ownerId', 'wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidTask(incoming(), projectId) &&
+          isProjectOwner(projectId);
+        allow update: if isVerified() &&
+          isValidId(projectId) &&
+          isValidId(taskId) &&
+          isValidTask(incoming(), projectId) &&
+          incoming().id == existing().id &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'updatedAt']) &&
+          isProjectOwner(projectId);
+        allow delete: if isValidId(projectId) && isValidId(taskId) && isProjectOwner(projectId);
+      }
+
+      match /riskAssessments/{taskId} {
+        allow get: if isValidId(projectId) && isValidId(taskId) && isProjectOwner(projectId);
+        allow list: if isValidId(projectId) && isProjectOwner(projectId);
+        allow create: if isVerified() &&
+          isValidId(projectId) &&
+          isValidId(taskId) &&
+          incoming().id == taskId &&
+          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'missProbability', 'severityScore', 'severityLabel', 'recommendedAction', 'confidence', 'evaluatedAt']) &&
+          incoming().keys().hasOnly(['id', 'projectId', 'ownerId', 'missProbability', 'severityScore', 'severityLabel', 'recommendedAction', 'confidence', 'evaluatedAt']) &&
+          incoming().evaluatedAt == request.time &&
+          isValidRiskAssessment(incoming(), projectId) &&
+          isProjectOwner(projectId);
+        allow update: if isVerified() &&
+          isValidId(projectId) &&
+          isValidId(taskId) &&
+          isValidRiskAssessment(incoming(), projectId) &&
+          incoming().id == existing().id &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().evaluatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['missProbability', 'severityScore', 'severityLabel', 'recommendedAction', 'confidence', 'evaluatedAt']) &&
+          isProjectOwner(projectId);
+        allow delete: if isValidId(projectId) && isValidId(taskId) && isProjectOwner(projectId);
+      }
+
+      match /reports/{reportId} {
+        allow get: if isValidId(projectId) && isValidId(reportId) && isProjectOwner(projectId);
+        allow list: if isValidId(projectId) && isProjectOwner(projectId);
+        allow create: if isVerified() &&
+          isValidId(projectId) &&
+          isValidId(reportId) &&
+          incoming().id == reportId &&
+          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'title', 'executiveSummary', 'completionRate', 'atRiskCount', 'upcomingCpCount', 'createdAt']) &&
+          incoming().keys().hasOnly(['id', 'projectId', 'ownerId', 'title', 'executiveSummary', 'completionRate', 'atRiskCount', 'upcomingCpCount', 'createdAt']) &&
+          incoming().createdAt == request.time &&
+          isValidReport(incoming(), projectId) &&
+          isProjectOwner(projectId);
+        allow update: if false;
+        allow delete: if isValidId(projectId) && isValidId(reportId) && isProjectOwner(projectId);
+      }
+    }
+  }
+}
