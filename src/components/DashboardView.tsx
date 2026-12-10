@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Link2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Localized } from '../utils/i18n';
 import type {
   CheckpointAlert,
@@ -55,6 +55,17 @@ export function DashboardView({
   const assessedTasks = tasks
     .filter((t) => !t.isPhase && risks[t.id])
     .sort((a, b) => (risks[b.id]?.missProbability ?? 0) - (risks[a.id]?.missProbability ?? 0));
+  const dependencyIssues: { task: TimelineTask; predecessor?: TimelineTask; kind: 'missing' | 'waiting' }[] = [];
+  const taskIndex = new Map(tasks.filter((t) => !t.isPhase).map((t) => [t.id, t]));
+  for (const task of tasks.filter((t) => !t.isPhase)) {
+    for (const predecessorId of task.predecessorIds || []) {
+      const predecessor = taskIndex.get(predecessorId);
+      if (!predecessor) dependencyIssues.push({ task, kind: 'missing' });
+      else if (predecessor.progress < 100 && predecessor.agileStatus !== 'done') {
+        dependencyIssues.push({ task, predecessor, kind: 'waiting' });
+      }
+    }
+  }
 
   return (
     <Localized>
@@ -168,6 +179,39 @@ export function DashboardView({
           </p>
         </div>
       </div>
+
+      {/* Dependency health: expose broken links and work waiting on predecessors. */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Link2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Sức khỏe liên kết công việc</h2>
+          </div>
+          <span className={`text-xs font-semibold ${dependencyIssues.length ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
+            {dependencyIssues.length ? `${dependencyIssues.length} liên kết cần rà soát` : 'Không phát hiện phụ thuộc bị nghẽn'}
+          </span>
+        </div>
+        {dependencyIssues.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">Các liên kết tiền đề hiện không có lỗi thiếu ID hoặc công việc đang chờ tiền đề chưa hoàn tất.</p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {dependencyIssues.slice(0, 6).map((issue, index) => (
+              <div key={`${issue.task.id}-${issue.predecessor?.id || 'missing'}-${index}`} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    {issue.kind === 'missing' ? 'Liên kết tiền đề không còn tồn tại' : 'Đang chờ công việc tiền đề hoàn tất'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {issue.predecessor ? `${issue.predecessor.wbs}. ${issue.predecessor.title} → ${issue.task.wbs}. ${issue.task.title}` : `${issue.task.wbs}. ${issue.task.title} · ID tiền đề: không tìm thấy`}
+                  </p>
+                </div>
+                <button type="button" onClick={() => onSelectTask(issue.task)} className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap">Mở công việc</button>
+              </div>
+            ))}
+            {dependencyIssues.length > 6 && <p className="pt-2 text-xs text-slate-500 dark:text-slate-400">Còn {dependencyIssues.length - 6} liên kết khác cần rà soát.</p>}
+          </div>
+        )}
+      </section>
 
       {aiError && (
         <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-lg text-sm text-red-800 dark:text-red-200 flex items-start gap-2.5">
