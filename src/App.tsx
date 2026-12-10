@@ -8,7 +8,7 @@ import {
   GanttChartSquare,
   LogOut,
   Pencil,
-  Plus,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -47,6 +47,7 @@ import {
 } from './utils/timeline';
 import { exportProjectToExcel } from './utils/excelExport';
 import {
+  clearProjectWorkspaceData,
   deleteTaskFromFirestore,
   loadProjectDetails,
   loadUserProjects,
@@ -465,6 +466,33 @@ function WorkspaceApp() {
     setReports([]);
     setEnteredWorkspace(false);
     showToast('Đã đăng xuất. Dữ liệu tài khoản đã được tách khỏi workspace offline.');
+  };
+
+  const handleResetWorkspaceData = () => {
+    if (!user) {
+      showToast('Vui lòng đăng nhập Google trước khi đặt lại dữ liệu.');
+      return;
+    }
+    setConfirmConfig({
+      title: 'Đặt lại dữ liệu workspace?',
+      description: 'Thao tác này sẽ xóa các hạng mục Timeline, kết quả phân tích rủi ro AI và báo cáo đã lưu của workspace hiện tại trên tài khoản Google này. Tên dự án và cấu hình workspace được giữ lại. Sự kiện Google Calendar và bảng tính Google Sheets bên ngoài không bị xóa.',
+      targetLabel: `${user.email || user.uid} · ${project.name}`,
+      confirmText: 'Xóa dữ liệu workspace',
+      isDestructive: true,
+      onConfirm: async () => {
+        await clearProjectWorkspaceData(user.uid, project.id);
+        try { localStorage.removeItem(`${LOCAL_STORAGE_KEY}:${user.uid}`); } catch { /* Ignore storage errors */ }
+        setTasks([]);
+        setRisks({});
+        setReports([]);
+        setAiRiskError(null);
+        setReportError(null);
+        setProject((prev) => ({ ...prev, linkedSheetId: '', linkedSheetName: '', lastSyncedAt: '' }));
+        setEditingTask(null);
+        setShowCpAlertModal(false);
+        showToast('Đã đặt lại dữ liệu workspace. Tài khoản và cấu hình dự án vẫn được giữ nguyên.');
+      },
+    });
   };
 
   const handleSaveProjectMeta = async () => {
@@ -1344,15 +1372,6 @@ function WorkspaceApp() {
             <GoogleSignInButton loading={isLoggingIn} onClick={() => void handleGoogleLogin()} />
           )}
 
-          <button
-            type="button"
-            onClick={() => handleOpenAddTask(false)}
-            aria-label="Thêm hạng mục"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Thêm hạng mục</span>
-          </button>
         </div>
       </header>
 
@@ -1368,7 +1387,6 @@ function WorkspaceApp() {
               referenceDateIso={referenceDateIso}
               alertWindowDays={project.checkpointAlertDays}
               theme={theme}
-              isPredictingRisks={isPredictingRisks}
               phaseFilter={ganttPhaseFilter}
               linkedSheetId={project.linkedSheetId}
               linkedSheetName={project.linkedSheetName}
@@ -1389,7 +1407,7 @@ function WorkspaceApp() {
               }
               onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
               onOpenCpAlertModal={() => setShowCpAlertModal(true)}
-              onRunRiskPrediction={() => void handleRunRiskPrediction()}
+              onResetData={handleResetWorkspaceData}
               onDownloadExcel={handleDownloadExcel}
               onExportCsv={handleExportCsv}
               onJumpToCalendar={() => setActiveTab('calendar')}
