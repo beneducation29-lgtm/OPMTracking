@@ -454,6 +454,34 @@ export async function deleteTaskFromFirestore(projectId: string, taskId: string)
   }
 }
 
+/**
+ * Clears only the signed-in owner's workspace records. The project document,
+ * account identity, project settings, and external Google resources are kept.
+ */
+export async function clearProjectWorkspaceData(uid: string, projectId: string): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Tài khoản đăng nhập đã thay đổi. Vui lòng tải lại workspace trước khi reset.');
+  }
+  const projectRef = doc(db, 'projects', projectId);
+  const projectSnap = await getDoc(projectRef);
+  if (!projectSnap.exists() || projectSnap.data().ownerId !== uid) {
+    throw new Error('Không tìm thấy workspace thuộc tài khoản Google hiện tại.');
+  }
+  for (const childCollection of ['tasks', 'riskAssessments', 'reports']) {
+    const snapshot = await getDocs(collection(db, 'projects', projectId, childCollection));
+    for (let offset = 0; offset < snapshot.docs.length; offset += 450) {
+      const batch = writeBatch(db);
+      for (const item of snapshot.docs.slice(offset, offset + 450)) batch.delete(item.ref);
+      await batch.commit();
+    }
+  }
+  await setDoc(projectRef, {
+    linkedSheetId: '',
+    linkedSheetName: '',
+    lastSyncedAt: '',
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
 export async function saveRiskAssessmentsToFirestore(
   uid: string,
   projectId: string,

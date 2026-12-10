@@ -8,7 +8,6 @@ import {
   GanttChartSquare,
   LogOut,
   Pencil,
-  Plus,
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -47,6 +46,7 @@ import {
 } from './utils/timeline';
 import { exportProjectToExcel } from './utils/excelExport';
 import {
+  clearProjectWorkspaceData,
   deleteTaskFromFirestore,
   loadProjectDetails,
   loadUserProjects,
@@ -79,6 +79,24 @@ type ActiveTab = 'gantt' | 'dashboard' | 'calendar' | 'reports';
 const LOCAL_STORAGE_KEY = 'opm_tracking_workspace_v1';
 const THEME_STORAGE_KEY = 'opm_tracking_theme_v1';
 const CP_ACK_STORAGE_KEY = 'opm_tracking_ack_cp_sig_v1';
+
+async function readApiResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
+  const raw = await response.text();
+  let payload: unknown;
+  try {
+    payload = raw ? JSON.parse(raw) : {};
+  } catch {
+    const hint = raw.trim().startsWith('<')
+      ? 'Máy chủ trả về trang HTML thay vì JSON. Có thể API route chưa được triển khai đúng.'
+      : 'Máy chủ trả về dữ liệu không đúng định dạng JSON.';
+    throw new Error(`${fallbackMessage} (HTTP ${response.status}). ${hint}`);
+  }
+  if (!response.ok) {
+    const body = payload as { error?: string; message?: string };
+    throw new Error(body.error || body.message || `${fallbackMessage} (HTTP ${response.status})`);
+  }
+  return payload as T;
+}
 
 function loadAcknowledgedCpSig(): string {
   try {
@@ -257,17 +275,24 @@ function WorkspaceApp() {
     setProjectSprintDraft(project.activeSprint);
   }, [project.name, project.activeSprint]);
 
-  // Persist local draft smoothly for offline / pre-login testing
+  // Keep offline drafts separate from each signed-in Google account.
+  // Firestore remains the source of truth after sign-in.
+  const [isHydratingAccount, setIsHydratingAccount] = useState(false);
+
   useEffect(() => {
+    if (isHydratingAccount) return;
+    const storageKey = user
+      ? `${LOCAL_STORAGE_KEY}:${user.uid}`
+      : `${LOCAL_STORAGE_KEY}:offline`;
     try {
       localStorage.setItem(
-        LOCAL_STORAGE_KEY,
+        storageKey,
         JSON.stringify({ project, tasks, risks, reports })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [project, tasks, risks, reports]);
+  }, [project, tasks, risks, reports, user?.uid, isHydratingAccount]);
 
   const handleRefreshCalendar = useCallback(
     async (startIso?: string, endIso?: string, targetCalendarId = calendarId) => {
@@ -309,53 +334,83 @@ function WorkspaceApp() {
     }
   }, [accessToken, calendarId, referenceDateIso]);
 
-  // Firestore connection ping + Firebase Auth subscription
+  // Hydrate each Google account independently. Ignore stale async responses
+  // when the active account changes while Firestore is still loading.
   useEffect(() => {
     void testFirestoreConnection();
+    let authRevision = 0;
+
     const unsub = subscribeAuth(async (firebaseUser, token) => {
+      const revision = ++authRevision;
       setUser(firebaseUser);
       setAccessToken(token);
-      if (firebaseUser) {
-        setEnteredWorkspace(true);
-        try {
-          const userProjects = await loadUserProjects(firebaseUser.uid);
-          if (userProjects.length > 0) {
-            const p = userProjects[0];
-            const details = await loadProjectDetails(p.id);
-            setProject(p);
-            setTasks(computeParentPhaseRollups(details.tasks));
-            setRisks(details.risks);
-            setReports(details.reports);
-          } else {
-            const cleanBase = createEmptyProject(
-              firebaseUser.uid,
-              project.name || 'OPM Tracking Workspace'
-            );
-            const seededProject: ProjectConfig = {
-              ...cleanBase.project,
-              id: `opm-${firebaseUser.uid.slice(0, 10)}`,
-              ownerId: firebaseUser.uid,
-            };
-            const seededTasks = tasks.map((t) => ({
-              ...t,
-              projectId: seededProject.id,
-              ownerId: firebaseUser.uid,
-            }));
-            await saveProjectAndTasksToFirestore(
-              firebaseUser.uid,
-              seededProject,
-              seededTasks,
-              true
-            );
-            setProject(seededProject);
-            setTasks(seededTasks);
-          }
-        } catch (err) {
-          console.error(err);
+
+      if (!firebaseUser) {
+        setIsHydratingAccount(false);
+        setEnteredWorkspace(false);
+        setProject(createEmptyProject().project);
+        setTasks([]);
+        setRisks({});
+        setReports([]);
+        return;
+      }
+
+      setIsHydratingAccount(true);
+      setEnteredWorkspace(true);
+      setProject(createEmptyProject(firebaseUser.uid).project);
+      setTasks([]);
+      setRisks({});
+      setReports([]);
+
+      try {
+        const userProjects = await loadUserProjects(firebaseUser.uid);
+        if (revision !== authRevision) return;
+
+        if (userProjects.length > 0) {
+          const p = userProjects[0];
+          const details = await loadProjectDetails(p.id);
+          if (revision !== authRevision) return;
+
+          setProject(p);
+          setTasks(computeParentPhaseRollups(details.tasks));
+          setRisks(details.risks);
+          setReports(details.reports);
+        } else {
+          // Never copy another account's or an offline workspace's tasks
+          // into a newly authenticated account.
+          const cleanBase = createEmptyProject(
+            firebaseUser.uid,
+            'OPM Tracking Workspace'
+          );
+          const seededProject: ProjectConfig = {
+            ...cleanBase.project,
+            id: `opm-${firebaseUser.uid.slice(0, 10)}`,
+            ownerId: firebaseUser.uid,
+          };
+          await saveProjectAndTasksToFirestore(
+            firebaseUser.uid,
+            seededProject,
+            [],
+            true
+          );
+          if (revision !== authRevision) return;
+          setProject(seededProject);
+          setTasks([]);
         }
+      } catch (err) {
+        if (revision === authRevision) {
+          console.error('Không thể đồng bộ workspace của tài khoản Google:', err);
+          showToast('Không thể tải dữ liệu từ tài khoản này. Vui lòng thử tải lại.');
+        }
+      } finally {
+        if (revision === authRevision) setIsHydratingAccount(false);
       }
     });
-    return unsub;
+
+    return () => {
+      authRevision += 1;
+      unsub();
+    };
   }, []);
 
   const cpAlerts = useMemo(
@@ -422,8 +477,39 @@ function WorkspaceApp() {
     setUser(null);
     setAccessToken(null);
     setCalendarEvents([]);
+    setProject(createEmptyProject().project);
+    setTasks([]);
+    setRisks({});
+    setReports([]);
     setEnteredWorkspace(false);
-    showToast('Đã ngắt kết nối tài khoản Google.');
+    showToast('Đã đăng xuất. Dữ liệu tài khoản đã được tách khỏi workspace offline.');
+  };
+
+  const handleResetWorkspaceData = () => {
+    if (!user) {
+      showToast('Vui lòng đăng nhập Google trước khi đặt lại dữ liệu.');
+      return;
+    }
+    setConfirmConfig({
+      title: 'Đặt lại dữ liệu workspace?',
+      description: 'Thao tác này sẽ xóa các hạng mục Timeline, kết quả phân tích rủi ro AI và báo cáo đã lưu của workspace hiện tại trên tài khoản Google này. Tên dự án và cấu hình workspace được giữ lại. Sự kiện Google Calendar và bảng tính Google Sheets bên ngoài không bị xóa.',
+      targetLabel: `${user.email || user.uid} · ${project.name}`,
+      confirmText: 'Xóa dữ liệu workspace',
+      isDestructive: true,
+      onConfirm: async () => {
+        await clearProjectWorkspaceData(user.uid, project.id);
+        try { localStorage.removeItem(`${LOCAL_STORAGE_KEY}:${user.uid}`); } catch { /* Ignore storage errors */ }
+        setTasks([]);
+        setRisks({});
+        setReports([]);
+        setAiRiskError(null);
+        setReportError(null);
+        setProject((prev) => ({ ...prev, linkedSheetId: '', linkedSheetName: '', lastSyncedAt: '' }));
+        setEditingTask(null);
+        setShowCpAlertModal(false);
+        showToast('Đã đặt lại dữ liệu workspace. Tài khoản và cấu hình dự án vẫn được giữ nguyên.');
+      },
+    });
   };
 
   const handleSaveProjectMeta = async () => {
@@ -715,10 +801,10 @@ function WorkspaceApp() {
           tasks,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể chạy dự đoán rủi ro AI.');
-      }
+      const data = await readApiResponse<{ assessments: RiskAssessment[] }>(
+        res,
+        'Không thể chạy dự đoán rủi ro AI.'
+      );
 
       const nextRisks: Record<string, RiskAssessment> = { ...risks };
       for (const item of data.assessments as RiskAssessment[]) {
@@ -754,10 +840,11 @@ function WorkspaceApp() {
           referenceDate: referenceDateIso,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể tạo báo cáo tự động.');
-      }
+      const data = await readApiResponse<{
+        title: string;
+        executiveSummary: string;
+        createdAt?: string;
+      }>(res, 'Không thể tạo báo cáo tự động.');
 
       const newReport: AutoReport = {
         id: `rep_${Date.now()}`,
@@ -1303,15 +1390,6 @@ function WorkspaceApp() {
             <GoogleSignInButton loading={isLoggingIn} onClick={() => void handleGoogleLogin()} />
           )}
 
-          <button
-            type="button"
-            onClick={() => handleOpenAddTask(false)}
-            aria-label="Thêm hạng mục"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Thêm hạng mục</span>
-          </button>
         </div>
       </header>
 
@@ -1327,7 +1405,6 @@ function WorkspaceApp() {
               referenceDateIso={referenceDateIso}
               alertWindowDays={project.checkpointAlertDays}
               theme={theme}
-              isPredictingRisks={isPredictingRisks}
               phaseFilter={ganttPhaseFilter}
               linkedSheetId={project.linkedSheetId}
               linkedSheetName={project.linkedSheetName}
@@ -1348,7 +1425,7 @@ function WorkspaceApp() {
               }
               onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
               onOpenCpAlertModal={() => setShowCpAlertModal(true)}
-              onRunRiskPrediction={() => void handleRunRiskPrediction()}
+              onResetData={handleResetWorkspaceData}
               onDownloadExcel={handleDownloadExcel}
               onExportCsv={handleExportCsv}
               onJumpToCalendar={() => setActiveTab('calendar')}
