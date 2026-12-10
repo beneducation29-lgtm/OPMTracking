@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LanguageProvider, Localized, translateText, useLanguage } from './utils/i18n';
 import { GanttWorkspace } from './components/GanttWorkspace';
 import { DashboardView } from './components/DashboardView';
 import { CheckpointCalendarView } from './components/CheckpointCalendarView';
@@ -29,6 +30,7 @@ import {
   computeRealProjectReport,
   computeTimelineMetrics,
   createEmptyProject,
+  diffDays,
   formatIsoDate,
   generateWbsNumbers,
   getCheckpointAlerts,
@@ -211,6 +213,7 @@ function GoogleSignInButton({
 }
 
 function WorkspaceApp() {
+  const { language, setLanguage } = useLanguage();
   const referenceDateIso = useMemo(() => getTodayIso(), []);
   const initial = useMemo(() => loadLocalFallbackState(), []);
 
@@ -253,6 +256,7 @@ function WorkspaceApp() {
   const [confirmConfig, setConfirmConfig] = useState<ConfirmActionConfig | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -445,6 +449,43 @@ function WorkspaceApp() {
       }
     }
     setShowCpAlertModal(false);
+  };
+
+  useEffect(() => {
+    if (!enteredWorkspace || !notificationsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = referenceDateIso;
+    const ownerKey = user?.uid || 'offline';
+    for (const task of tasks) {
+      if (task.isPhase || task.checkpointChecked) continue;
+      const cpDate = task.checkpointDate || (task.isCheckpoint ? task.plannedFinish : '');
+      if (!cpDate) continue;
+      const days = diffDays(today, cpDate);
+      if (days > project.checkpointAlertDays) continue;
+      const stage = days < 0 ? 'overdue' : days === 0 ? 'due' : [1, 3, 7, 14].includes(days) ? `t${days}` : '';
+      if (!stage) continue;
+      const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
+      try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications still work when storage is unavailable. */ }
+      const title = translateText(days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`, language);
+      const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || (language === 'en' ? 'Unassigned' : language === 'zh' ? '未分配' : 'Chưa giao')} — ${language === 'en' ? 'Due' : language === 'zh' ? '截止' : 'Hạn'} ${cpDate}`;
+      const notice = new Notification(title, { body, tag: dedupeKey });
+      notice.onclick = () => {
+        window.focus();
+        setShowCpAlertModal(true);
+        notice.close();
+      };
+      try { localStorage.setItem(dedupeKey, '1'); } catch { /* Avoid blocking the reminder when storage is unavailable. */ }
+    }
+  }, [enteredWorkspace, notificationsEnabled, tasks, referenceDateIso, project.checkpointAlertDays, user?.uid, language]);
+
+  const handleEnableNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Trình duyệt này chưa hỗ trợ thông báo trên màn hình.');
+      return;
+    }
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    const enabled = permission === 'granted';
+    setNotificationsEnabled(enabled);
+    showToast(enabled ? 'Đã bật thông báo CP trên màn hình.' : 'Bạn chưa cấp quyền thông báo cho trình duyệt.');
   };
 
   const metrics = useMemo(
@@ -1262,6 +1303,7 @@ function WorkspaceApp() {
 
   if (!enteredWorkspace) {
     return (
+      <Localized>
       <>
         <WelcomeScreen
           loading={isLoggingIn}
@@ -1277,6 +1319,7 @@ function WorkspaceApp() {
           </div>
         )}
       </>
+      </Localized>
     );
   }
 
@@ -1285,6 +1328,7 @@ function WorkspaceApp() {
     : '';
 
   return (
+    <Localized>
     <div className="min-h-screen h-screen flex flex-col bg-slate-50/80 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Top Bar (Strict 3-Zone Contract) */}
       <header className="h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-6 shrink-0">
@@ -1389,7 +1433,17 @@ function WorkspaceApp() {
           ) : (
             <GoogleSignInButton loading={isLoggingIn} onClick={() => void handleGoogleLogin()} />
           )}
-
+          <select
+            aria-label="Language / Ngôn ngữ / 语言"
+            title="Language / Ngôn ngữ / 语言"
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as 'vi' | 'en' | 'zh')}
+            className="h-8 px-2 text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200"
+          >
+            <option value="vi">VN</option>
+            <option value="en">EN</option>
+            <option value="zh">中文</option>
+          </select>
         </div>
       </header>
 
@@ -1587,6 +1641,8 @@ function WorkspaceApp() {
         }}
         onSyncCalendar={handleCreateCalendarReminder}
         onJumpToCalendar={() => setActiveTab('calendar')}
+        onEnableNotifications={() => void handleEnableNotifications()}
+        notificationsEnabled={notificationsEnabled}
       />
 
       {/* User Confirmation Dialog for Workspace/Delete Operations */}
@@ -1607,13 +1663,16 @@ function WorkspaceApp() {
         </div>
       )}
     </div>
+    </Localized>
   );
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
-      <WorkspaceApp />
+      <LanguageProvider>
+        <WorkspaceApp />
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Localized } from '../utils/i18n';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -28,6 +29,8 @@ interface CheckpointAlertModalProps {
   onSelectTask: (task: TimelineTask) => void;
   onSyncCalendar: (task: TimelineTask) => void;
   onJumpToCalendar: () => void;
+  onEnableNotifications: () => void;
+  notificationsEnabled: boolean;
 }
 
 export function CheckpointAlertModal({
@@ -44,6 +47,8 @@ export function CheckpointAlertModal({
   onSelectTask,
   onSyncCalendar,
   onJumpToCalendar,
+  onEnableNotifications,
+  notificationsEnabled,
 }: CheckpointAlertModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -69,6 +74,7 @@ export function CheckpointAlertModal({
   const hasCritical = overdueCount > 0 || dueTodayCount > 0;
 
   return (
+    <Localized>
     <div
       className="fixed inset-0 z-50 flex flex-col bg-slate-950/85 backdrop-blur-sm sm:p-4 lg:p-6"
       role="dialog"
@@ -194,6 +200,15 @@ export function CheckpointAlertModal({
                 const isCritical = isOverdue || isToday || alert.urgency === 'critical';
                 const latestAction = t.actionHistory?.[0] || '';
                 const statusLabel = STATUS_LABELS_VI[t.agileStatus] || t.agileStatus;
+                const actionHint = alert.daysUntilCp < 0
+                  ? 'Quá hạn: mở escalation ngay, chốt owner và kế hoạch phục hồi trong ngày.'
+                  : alert.daysUntilCp <= 1
+                    ? 'T-1 / T-0: tổ chức CP war-room, xác nhận evidence và người phê duyệt.'
+                    : alert.daysUntilCp <= 3
+                      ? 'T-3: pre-review hồ sơ, kiểm tra blocker và xác nhận tiêu chí pass/fail.'
+                      : alert.daysUntilCp <= 7
+                        ? 'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.'
+                        : 'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.';
 
                 return (
                   <div
@@ -276,6 +291,9 @@ export function CheckpointAlertModal({
                         </div>
                       </div>
 
+                      <div className="rounded-md border border-blue-200 dark:border-blue-900/70 bg-blue-50/70 dark:bg-blue-950/30 px-3 py-2 text-xs text-blue-800 dark:text-blue-200">
+                        <span className="font-semibold">Gợi ý hành động: </span>{actionHint}
+                      </div>
                       {(t.cpLabel || latestAction) && (
                         <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/70 space-y-1 text-xs">
                           {t.cpLabel && (
@@ -337,6 +355,14 @@ export function CheckpointAlertModal({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
+              onClick={onEnableNotifications}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap"
+            >
+              <AlertTriangle className="w-4 h-4" />
+              {notificationsEnabled ? 'Đã bật thông báo trên màn hình' : 'Bật thông báo CP trên màn hình'}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 onClose();
                 onJumpToCalendar();
@@ -369,5 +395,6 @@ export function CheckpointAlertModal({
         </div>
       </div>
     </div>
+    </Localized>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Localized } from '../utils/i18n';
 import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
@@ -181,6 +182,7 @@ export function ReportsAndSheetsView({
   const latestReport = reports[0];
 
   return (
+    <Localized>
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -925,5 +927,6 @@ export function ReportsAndSheetsView({
         )}
       </div>
     </div>
+    </Localized>
   );
 }

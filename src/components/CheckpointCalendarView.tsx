@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Localized } from '../utils/i18n';
 import type { User } from 'firebase/auth';
 import {
   BellPlus,
@@ -203,6 +204,7 @@ export function CheckpointCalendarView({
   }, [queueFilter, cpAlerts, allCheckpoints, referenceDateIso, alertWindowDays]);
 
   return (
+    <Localized>
     <div className="space-y-6">
       {/* Header & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -695,5 +697,6 @@ export function CheckpointCalendarView({
         </div>
       </div>
     </div>
+    </Localized>
   );
 }
