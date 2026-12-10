@@ -34,6 +34,22 @@ const dict: Record<string, [string, string]> = {
   'T-3: pre-review hồ sơ, kiểm tra blocker và xác nhận tiêu chí pass/fail.': ['T-3: pre-review documents, clear blockers, and confirm pass/fail criteria.', 'T-3：预审资料，清除阻塞项并确认通过/失败标准。'],
   'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.': ['T-7: review dependencies, resources, and deliverables with the owner.', 'T-7：与负责人检查依赖关系、资源和交付进度。'],
   'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.': ['T-14: confirm scope, owner, required evidence, and pre-check schedule.', 'T-14：确认范围、负责人、所需交付物和预检查时间。'],
+
+  'Tiến độ': ['Progress', '进度'], 'Đầu mục công việc': ['Work item', '工作项'],
+  'Ngày bắt đầu': ['Start date', '开始日期'], 'Ngày kết thúc': ['End date', '结束日期'],
+  'Người phụ trách': ['Assignee', '负责人'], 'Tìm kiếm': ['Search', '搜索'],
+  'Xuất Excel': ['Export Excel', '导出 Excel'], 'Xuất CSV': ['Export CSV', '导出 CSV'],
+  'Dự án': ['Project', '项目'], 'Hạng mục': ['Work item', '工作项'],
+  'Đã hoàn thành': ['Completed', '已完成'], 'Đang thực hiện': ['In progress', '进行中'],
+  'Trễ hạn': ['Delayed', '已延期'], 'Chưa bắt đầu': ['Not started', '未开始'],
+  'Rủi ro': ['Risk', '风险'], 'Phân tích': ['Analysis', '分析'], 'Đồng bộ': ['Sync', '同步'],
+  'Báo cáo': ['Reports', '报告'], 'Lưu': ['Save', '保存'], 'Xóa': ['Delete', '删除'],
+  'Thêm': ['Add', '添加'], 'Sửa': ['Edit', '编辑'], 'Chi tiết': ['Details', '详情'],
+  'Trạng thái': ['Status', '状态'], 'Tất cả': ['All', '全部'], 'Mở': ['Open', '打开'],
+  'Đóng': ['Close', '关闭'], 'Đã check': ['Checked', '已检查'], 'Chưa check': ['Unchecked', '未检查'],
+  'Gợi ý hành động: ': ['Recommended action: ', '行动建议：'],
+  'Bật thông báo CP trên màn hình': ['Enable desktop checkpoint alerts', '启用桌面检查点提醒'],
+  'Đã bật thông báo trên màn hình': ['Desktop alerts enabled', '桌面提醒已启用'],
 };
 function tx(s: string, lang: AppLanguage): string {
   if (lang === 'vi' || !s.trim()) return s;
