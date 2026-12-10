@@ -80,6 +80,24 @@ const LOCAL_STORAGE_KEY = 'opm_tracking_workspace_v1';
 const THEME_STORAGE_KEY = 'opm_tracking_theme_v1';
 const CP_ACK_STORAGE_KEY = 'opm_tracking_ack_cp_sig_v1';
 
+async function readApiResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
+  const raw = await response.text();
+  let payload: unknown;
+  try {
+    payload = raw ? JSON.parse(raw) : {};
+  } catch {
+    const hint = raw.trim().startsWith('<')
+      ? 'Máy chủ trả về trang HTML thay vì JSON. Có thể API route chưa được triển khai đúng.'
+      : 'Máy chủ trả về dữ liệu không đúng định dạng JSON.';
+    throw new Error(`${fallbackMessage} (HTTP ${response.status}). ${hint}`);
+  }
+  if (!response.ok) {
+    const body = payload as { error?: string; message?: string };
+    throw new Error(body.error || body.message || `${fallbackMessage} (HTTP ${response.status})`);
+  }
+  return payload as T;
+}
+
 function loadAcknowledgedCpSig(): string {
   try {
     return sessionStorage.getItem(CP_ACK_STORAGE_KEY) || '';
@@ -783,10 +801,10 @@ function WorkspaceApp() {
           tasks,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể chạy dự đoán rủi ro AI.');
-      }
+      const data = await readApiResponse<{ assessments: RiskAssessment[] }>(
+        res,
+        'Không thể chạy dự đoán rủi ro AI.'
+      );
 
       const nextRisks: Record<string, RiskAssessment> = { ...risks };
       for (const item of data.assessments as RiskAssessment[]) {
@@ -822,10 +840,11 @@ function WorkspaceApp() {
           referenceDate: referenceDateIso,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể tạo báo cáo tự động.');
-      }
+      const data = await readApiResponse<{
+        title: string;
+        executiveSummary: string;
+        createdAt?: string;
+      }>(res, 'Không thể tạo báo cáo tự động.');
 
       const newReport: AutoReport = {
         id: `rep_${Date.now()}`,
