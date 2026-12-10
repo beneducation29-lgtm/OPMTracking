@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LanguageProvider, Localized, useLanguage } from './utils/i18n';
+import { LanguageProvider, Localized, translateText, useLanguage } from './utils/i18n';
 import { GanttWorkspace } from './components/GanttWorkspace';
 import { DashboardView } from './components/DashboardView';
 import { CheckpointCalendarView } from './components/CheckpointCalendarView';
@@ -465,8 +465,8 @@ function WorkspaceApp() {
       if (!stage) continue;
       const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications still work when storage is unavailable. */ }
-      const title = days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`;
-      const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || 'Chưa giao'} — hạn ${cpDate}`;
+      const title = translateText(days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`, language);
+      const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || (language === 'en' ? 'Unassigned' : language === 'zh' ? '未分配' : 'Chưa giao')} — ${language === 'en' ? 'Due' : language === 'zh' ? '截止' : 'Hạn'} ${cpDate}`;
       const notice = new Notification(title, { body, tag: dedupeKey });
       notice.onclick = () => {
         window.focus();
@@ -475,7 +475,7 @@ function WorkspaceApp() {
       };
       try { localStorage.setItem(dedupeKey, '1'); } catch { /* Avoid blocking the reminder when storage is unavailable. */ }
     }
-  }, [enteredWorkspace, notificationsEnabled, tasks, referenceDateIso, project.checkpointAlertDays, user?.uid]);
+  }, [enteredWorkspace, notificationsEnabled, tasks, referenceDateIso, project.checkpointAlertDays, user?.uid, language]);
 
   const handleEnableNotifications = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
