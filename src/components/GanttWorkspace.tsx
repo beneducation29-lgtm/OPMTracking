@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Localized } from '../utils/i18n';
 import {
   AlertCircle,
@@ -14,6 +14,8 @@ import {
   FileSpreadsheet,
   FolderPlus,
   Link2,
+  Maximize2,
+  Minimize2,
   MessageSquarePlus,
   Moon,
   Pencil,
@@ -42,7 +44,23 @@ import {
 } from '../utils/timeline';
 
 export type WorkspaceViewMode = 'both' | 'gantt' | 'table';
-export type StatusFilterKey = 'ALL' | 'in_progress' | 'done' | 'delayed' | 'backlog';
+export type StatusFilterKey = 'ALL' | 'open' | 'ongoing' | 'monitoring' | 'completed';
+
+type WorkStatusKey = Exclude<StatusFilterKey, 'ALL'>;
+
+function getWorkStatusKey(task: TimelineTask): WorkStatusKey {
+  if (task.progress >= 100 || task.agileStatus === 'done') return 'completed';
+  if (task.agileStatus === 'delayed' || task.agileStatus === 'cp_review') return 'monitoring';
+  if (task.agileStatus === 'in_progress') return 'ongoing';
+  return 'open';
+}
+
+const WORK_STATUS_META: Record<WorkStatusKey, { label: string; className: string }> = {
+  open: { label: 'Open', className: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' },
+  ongoing: { label: 'On-going', className: 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' },
+  monitoring: { label: 'Monitoring', className: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+  completed: { label: 'Completed', className: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
+};
 
 interface GanttWorkspaceProps {
   tasks: TimelineTask[];
@@ -115,6 +133,7 @@ export function GanttWorkspace({
   onJumpToDashboard,
 }: GanttWorkspaceProps) {
   const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
+  const [isWorkItemsFullscreen, setIsWorkItemsFullscreen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('ALL');
   const [onlyCheckpoints, setOnlyCheckpoints] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('both');
@@ -125,6 +144,20 @@ export function GanttWorkspace({
   const [sheetUrlDraft, setSheetUrlDraft] = useState<string>('');
   const [sheetLabelDraft, setSheetLabelDraft] = useState<string>('');
   const [sheetDraftError, setSheetDraftError] = useState<string>('');
+
+  useEffect(() => {
+    if (!isWorkItemsFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsWorkItemsFullscreen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isWorkItemsFullscreen]);
 
   const leftScrollRef = useRef<HTMLDivElement>(null);
   const rightScrollRef = useRef<HTMLDivElement>(null);
@@ -161,24 +194,38 @@ export function GanttWorkspace({
   }, [leafTasks]);
 
   const statusCounts = useMemo(() => {
-    let inProgress = 0;
-    let done = 0;
-    let delayed = 0;
-    let backlog = 0;
-    for (const t of leafTasks) {
-      if (t.progress >= 100 || t.agileStatus === 'done') done += 1;
-      else if (t.agileStatus === 'delayed') delayed += 1;
-      else if (t.agileStatus === 'backlog') backlog += 1;
-      else inProgress += 1;
-    }
-    return {
-      all: leafTasks.length,
-      in_progress: inProgress,
-      done,
-      delayed,
-      backlog,
+    const counts: Record<WorkStatusKey, number> = {
+      open: 0,
+      ongoing: 0,
+      monitoring: 0,
+      completed: 0,
     };
+    for (const task of leafTasks) counts[getWorkStatusKey(task)] += 1;
+    return { all: leafTasks.length, ...counts };
   }, [leafTasks]);
+
+  const phaseStatusMap = useMemo(() => {
+    const childrenByPhase = new Map<string, WorkStatusKey[]>();
+    for (const task of leafTasks) {
+      if (!task.parentId) continue;
+      const statuses = childrenByPhase.get(task.parentId) || [];
+      statuses.push(getWorkStatusKey(task));
+      childrenByPhase.set(task.parentId, statuses);
+    }
+
+    const result = new Map<string, WorkStatusKey>();
+    for (const phase of phases) {
+      const childStatuses = childrenByPhase.get(phase.id) || [];
+      let status: WorkStatusKey;
+      if (childStatuses.length === 0) status = getWorkStatusKey(phase);
+      else if (childStatuses.every((value) => value === 'completed')) status = 'completed';
+      else if (childStatuses.includes('monitoring')) status = 'monitoring';
+      else if (childStatuses.includes('ongoing')) status = 'ongoing';
+      else status = 'open';
+      result.set(phase.id, status);
+    }
+    return result;
+  }, [phases, leafTasks]);
 
   const matchesLeafFilters = (t: TimelineTask): boolean => {
     if (phaseFilter !== 'ALL') {
@@ -186,18 +233,7 @@ export function GanttWorkspace({
       if (t.parentId !== phaseFilter && !isDeptMatch) return false;
     }
     if (onlyCheckpoints && !t.isCheckpoint && !t.checkpointDate) return false;
-    if (statusFilter === 'done' && t.progress < 100 && t.agileStatus !== 'done') return false;
-    if (statusFilter === 'delayed' && t.agileStatus !== 'delayed') return false;
-    if (statusFilter === 'backlog' && t.agileStatus !== 'backlog') return false;
-    if (
-      statusFilter === 'in_progress' &&
-      (t.progress >= 100 ||
-        t.agileStatus === 'done' ||
-        t.agileStatus === 'delayed' ||
-        t.agileStatus === 'backlog')
-    ) {
-      return false;
-    }
+    if (statusFilter !== 'ALL' && getWorkStatusKey(t) !== statusFilter) return false;
     const q = searchQuery.trim().toLowerCase();
     if (q) {
       const hay = `${t.taskCode || ''} ${t.title} ${t.assignee} ${t.department || ''} ${t.cpLabel || ''}`.toLowerCase();
@@ -417,7 +453,16 @@ export function GanttWorkspace({
     <Localized>
     <div className="flex flex-col gap-3.5 pb-6">
       {/* 1. Streamlined Summary Strip + Live Cross-Feature Connectors */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-xs space-y-3">
+      <div
+        role={isWorkItemsFullscreen ? 'dialog' : undefined}
+        aria-modal={isWorkItemsFullscreen ? true : undefined}
+        aria-labelledby={isWorkItemsFullscreen ? 'work-items-fullscreen-title' : undefined}
+        className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3 ${
+          isWorkItemsFullscreen
+            ? 'fixed inset-0 z-[100] overflow-y-auto rounded-none border-0 p-4 sm:p-8 shadow-none'
+            : 'rounded-xl p-4'
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="font-semibold text-slate-800 dark:text-slate-100">
@@ -541,12 +586,36 @@ export function GanttWorkspace({
           </div>
         </div>
 
-        {/* Summary Cards Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
+        {/* Work items and departments: compact overview with an optional full-screen workspace. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="work-items-fullscreen-title" className="text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100">
+              Hạng mục và Bộ phận
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {phases.length} nhóm · {leafTasks.length} hạng mục · Chọn một nhóm để lọc tiến độ
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsWorkItemsFullscreen((current) => !current)}
+            aria-expanded={isWorkItemsFullscreen}
+            aria-label={isWorkItemsFullscreen ? 'Thu nhỏ Hạng mục và Bộ phận' : 'Mở rộng Hạng mục và Bộ phận toàn màn hình'}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+          >
+            {isWorkItemsFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isWorkItemsFullscreen ? 'Thu nhỏ' : 'Mở rộng toàn màn hình'}
+          </button>
+        </div>
+        <div className={`grid gap-3 ${
+          isWorkItemsFullscreen
+            ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2.5'
+        }`}>
           <button
             type="button"
             onClick={() => onPhaseFilterChange('ALL')}
-            className={`text-left p-3 rounded-lg border transition-all ${
+            className={`text-left rounded-lg border transition-all ${isWorkItemsFullscreen ? 'p-5 min-h-[132px]' : 'p-3'} ${
               phaseFilter === 'ALL'
                 ? 'bg-slate-50 dark:bg-slate-800/80 border-blue-500/80 ring-1 ring-blue-500/20'
                 : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
@@ -569,7 +638,7 @@ export function GanttWorkspace({
             return (
               <div
                 key={ph.id}
-                className={`p-3 rounded-lg border transition-all flex flex-col justify-between gap-1.5 ${
+                className={`rounded-lg border transition-all flex flex-col justify-between ${isWorkItemsFullscreen ? 'p-5 min-h-[180px] gap-4' : 'p-3 gap-1.5'} ${
                   active
                     ? 'bg-blue-50/40 dark:bg-blue-950/30 border-blue-500/80 ring-1 ring-blue-500/20'
                     : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -581,15 +650,15 @@ export function GanttWorkspace({
                     onClick={() => onPhaseFilterChange(phaseFilter === ph.id ? 'ALL' : ph.id)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 truncate">
+                    <p className={isWorkItemsFullscreen ? 'text-base font-semibold text-blue-600 dark:text-blue-400 whitespace-normal break-words' : 'text-xs font-semibold text-blue-600 dark:text-blue-400 truncate'}>
                       {ph.title}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <p className={isWorkItemsFullscreen ? 'mt-1 text-sm text-slate-500 dark:text-slate-400 whitespace-normal break-words' : 'text-[11px] text-slate-500 dark:text-slate-400 truncate'}>
                       {ph.department || 'Tracking'}
                     </p>
                   </button>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className="text-xs font-bold font-mono-tabular text-slate-900 dark:text-slate-100">
+                    <span className={isWorkItemsFullscreen ? 'text-base font-bold font-mono-tabular text-slate-900 dark:text-slate-100' : 'text-xs font-bold font-mono-tabular text-slate-900 dark:text-slate-100'}>
                       {ph.progress}%
                     </span>
                     <button
@@ -603,7 +672,7 @@ export function GanttWorkspace({
                   </div>
                 </div>
 
-                <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div className={`${isWorkItemsFullscreen ? 'h-2.5' : 'h-1.5'} w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden`}>
                   <div
                     className="h-full bg-blue-600 dark:bg-blue-500 rounded-full transition-all"
                     style={{ width: `${ph.progress}%` }}
@@ -611,7 +680,7 @@ export function GanttWorkspace({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
+                  <p className={isWorkItemsFullscreen ? 'text-xs text-slate-500 dark:text-slate-400 whitespace-normal break-words font-mono-tabular' : 'text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono-tabular'}>
                     {childCount} hạng mục · {ph.assignee || 'Chưa giao'}
                   </p>
                   <button
@@ -633,7 +702,7 @@ export function GanttWorkspace({
             <button
               type="button"
               onClick={() => onAddTask(true)}
-              className="p-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-left hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors flex flex-col justify-center gap-1"
+              className={`rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-left hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors flex flex-col justify-center gap-1 ${isWorkItemsFullscreen ? 'p-5 min-h-[180px]' : 'p-3'}`}
             >
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 + Thêm Giai đoạn / Bộ phận
@@ -654,10 +723,10 @@ export function GanttWorkspace({
             {(
               [
                 { key: 'ALL', label: 'Tất cả', count: statusCounts.all },
-                { key: 'in_progress', label: 'Đang thực hiện', count: statusCounts.in_progress },
-                { key: 'done', label: 'Hoàn thành', count: statusCounts.done },
-                { key: 'delayed', label: 'Trì hoãn', count: statusCounts.delayed },
-                { key: 'backlog', label: 'Chưa bắt đầu', count: statusCounts.backlog },
+                { key: 'open', label: 'Open', count: statusCounts.open },
+                { key: 'ongoing', label: 'On-going', count: statusCounts.ongoing },
+                { key: 'monitoring', label: 'Monitoring', count: statusCounts.monitoring },
+                { key: 'completed', label: 'Completed', count: statusCounts.completed },
               ] as const
             ).map((tab) => {
               const active = statusFilter === tab.key;
@@ -958,7 +1027,7 @@ export function GanttWorkspace({
                 {/* Left WBS & Department Column */}
                 <div className="w-full lg:w-[44%] xl:w-[40%] border-r border-slate-200 dark:border-slate-800 flex flex-col min-h-0 shrink-0 overflow-x-auto">
                   <div className="min-w-[380px] flex flex-col flex-1 min-h-0">
-                    <div className="h-[50px] grid grid-cols-[minmax(200px,1fr)_64px_46px] items-center bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 select-none shrink-0">
+                    <div className="h-[50px] grid grid-cols-[minmax(200px,1fr)_64px_92px] items-center bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 select-none shrink-0">
                       <div className="px-3 border-r border-slate-200 dark:border-slate-800 h-full flex items-center whitespace-nowrap">
                         Hạng mục &amp; Bộ phận
                       </div>
@@ -966,7 +1035,7 @@ export function GanttWorkspace({
                         Tiến độ
                       </div>
                       <div className="px-2 text-center h-full flex items-center justify-center">
-                        AI
+                        Status
                       </div>
                     </div>
 
@@ -976,10 +1045,10 @@ export function GanttWorkspace({
                       className="flex-1 overflow-y-auto overflow-x-hidden"
                     >
                       {visibleTasks.map((task) => {
-                        const risk = risks[task.id];
-                        const isHighRisk = risk && risk.missProbability >= 0.55;
-                        const isWarningRisk =
-                          risk && risk.missProbability >= 0.35 && risk.missProbability < 0.55;
+                        const rowStatusKey = task.isPhase
+                          ? phaseStatusMap.get(task.id) || getWorkStatusKey(task)
+                          : getWorkStatusKey(task);
+                        const rowStatus = WORK_STATUS_META[rowStatusKey];
                         const parentTitle = task.parentId
                           ? phaseMap.get(task.parentId)?.title || ''
                           : '';
@@ -990,7 +1059,7 @@ export function GanttWorkspace({
                             key={task.id}
                             data-testid="wbs-row"
                             style={{ height: ROW_HEIGHT }}
-                            className={`grid grid-cols-[minmax(200px,1fr)_64px_46px] items-center border-b border-slate-100 dark:border-slate-800 text-xs transition-colors ${
+                            className={`grid grid-cols-[minmax(200px,1fr)_64px_92px] items-center border-b border-slate-100 dark:border-slate-800 text-xs transition-colors ${
                               task.isPhase
                                 ? 'bg-slate-50/90 dark:bg-slate-800/50 font-semibold text-slate-900 dark:text-slate-100'
                                 : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200'
@@ -1113,23 +1182,13 @@ export function GanttWorkspace({
                               )}
                             </div>
 
-                            <div className="px-1.5 h-full flex items-center justify-center font-mono-tabular text-[11px]">
-                              {risk ? (
-                                <span
-                                  title={`Xác suất trễ: ${Math.round(risk.missProbability * 100)}% (${risk.severityLabel})`}
-                                  className={`font-semibold ${
-                                    isHighRisk
-                                      ? 'text-red-600 dark:text-red-400'
-                                      : isWarningRisk
-                                        ? 'text-amber-600 dark:text-amber-400'
-                                        : 'text-emerald-600 dark:text-emerald-400'
-                                  }`}
-                                >
-                                  {Math.round(risk.missProbability * 100)}%
-                                </span>
-                              ) : (
-                                <span className="text-slate-300 dark:text-slate-600">-</span>
-                              )}
+                            <div className="px-1 h-full flex items-center justify-center">
+                              <span
+                                title={`Status: ${rowStatus.label}`}
+                                className={`inline-flex max-w-full items-center justify-center rounded-md border px-1.5 py-1 text-[9px] sm:text-[10px] leading-none font-semibold whitespace-nowrap ${rowStatus.className}`}
+                              >
+                                {rowStatus.label}
+                              </span>
                             </div>
                           </div>
                         );
