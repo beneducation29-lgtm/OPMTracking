@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LanguageProvider, Localized, useLanguage } from './utils/i18n';
 import { GanttWorkspace } from './components/GanttWorkspace';
 import { DashboardView } from './components/DashboardView';
 import { CheckpointCalendarView } from './components/CheckpointCalendarView';
@@ -211,6 +212,7 @@ function GoogleSignInButton({
 }
 
 function WorkspaceApp() {
+  const { language, setLanguage } = useLanguage();
   const referenceDateIso = useMemo(() => getTodayIso(), []);
   const initial = useMemo(() => loadLocalFallbackState(), []);
 
@@ -1262,6 +1264,7 @@ function WorkspaceApp() {
 
   if (!enteredWorkspace) {
     return (
+      <Localized>
       <>
         <WelcomeScreen
           loading={isLoggingIn}
@@ -1277,6 +1280,7 @@ function WorkspaceApp() {
           </div>
         )}
       </>
+      </Localized>
     );
   }
 
@@ -1285,6 +1289,7 @@ function WorkspaceApp() {
     : '';
 
   return (
+    <Localized>
     <div className="min-h-screen h-screen flex flex-col bg-slate-50/80 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Top Bar (Strict 3-Zone Contract) */}
       <header className="h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-6 shrink-0">
@@ -1389,7 +1394,17 @@ function WorkspaceApp() {
           ) : (
             <GoogleSignInButton loading={isLoggingIn} onClick={() => void handleGoogleLogin()} />
           )}
-
+          <select
+            aria-label="Language / Ngôn ngữ / 语言"
+            title="Language / Ngôn ngữ / 语言"
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as 'vi' | 'en' | 'zh')}
+            className="h-8 px-2 text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200"
+          >
+            <option value="vi">VN</option>
+            <option value="en">EN</option>
+            <option value="zh">中文</option>
+          </select>
         </div>
       </header>
 
@@ -1607,13 +1622,16 @@ function WorkspaceApp() {
         </div>
       )}
     </div>
+    </Localized>
   );
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
-      <WorkspaceApp />
+      <LanguageProvider>
+        <WorkspaceApp />
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }
