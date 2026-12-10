@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Localized } from '../utils/i18n';
 import {
   ArrowUp,
   Calendar,
@@ -200,6 +201,7 @@ export function TaskModalDrawer({
   };
 
   return (
+    <Localized>
     <div
       className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 dark:bg-black/60"
       role="dialog"
@@ -942,5 +944,6 @@ export function TaskModalDrawer({
         </form>
       </div>
     </div>
+    </Localized>
   );
 }
