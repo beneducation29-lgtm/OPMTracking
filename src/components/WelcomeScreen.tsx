@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Localized } from '../utils/i18n';
 
 interface WelcomeScreenProps {
   loading: boolean;
@@ -14,6 +15,7 @@ export function WelcomeScreen({
   const [imgError, setImgError] = useState(false);
 
   return (
+    <Localized>
     <div className="min-h-screen w-full flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-[#F4F3EC] via-[#FAF9F4] to-[#EFEDE4] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-slate-100">
       <div className="w-full max-w-xl flex flex-col items-center text-center">
         {/* Minimalist Factory Icon */}
@@ -141,5 +143,6 @@ export function WelcomeScreen({
         </button>
       </div>
     </div>
+    </Localized>
   );
 }
