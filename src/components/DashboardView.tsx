@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowUpRight, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { Localized } from '../utils/i18n';
 import type {
   CheckpointAlert,
   RiskAssessment,
@@ -56,6 +57,7 @@ export function DashboardView({
     .sort((a, b) => (risks[b.id]?.missProbability ?? 0) - (risks[a.id]?.missProbability ?? 0));
 
   return (
+    <Localized>
     <div className="space-y-6">
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -420,5 +422,6 @@ export function DashboardView({
         )}
       </div>
     </div>
+    </Localized>
   );
 }
