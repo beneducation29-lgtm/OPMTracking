@@ -35,6 +35,10 @@ const dict: Record<string, [string, string]> = {
   'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.': ['T-7: review dependencies, resources, and deliverables with the owner.', 'T-7：与负责人检查依赖关系、资源和交付进度。'],
   'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.': ['T-14: confirm scope, owner, required evidence, and pre-check schedule.', 'T-14：确认范围、负责人、所需交付物和预检查时间。'],
 
+  'Checkpoint quá hạn': ['Overdue checkpoint', '检查点已逾期'],
+  'Checkpoint đến hạn hôm nay': ['Checkpoint due today', '检查点今天到期'],
+  'Checkpoint còn ': ['Checkpoint in ', '检查点还剩 '],
+  ' ngày': [' days', ' 天'],
   'Sức khỏe liên kết công việc': ['Work dependency health', '工作依赖健康度'],
   'liên kết cần rà soát': ['links need review', '个链接需要检查'],
   'Không phát hiện phụ thuộc bị nghẽn': ['No blocked dependencies detected', '未发现阻塞的依赖项'],
