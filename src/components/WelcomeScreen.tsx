@@ -17,7 +17,14 @@ export function WelcomeScreen({
 
   return (
     <Localized>
-    <div className="min-h-screen w-full flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-[#F4F3EC] via-[#FAF9F4] to-[#EFEDE4] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="relative isolate min-h-screen w-full overflow-hidden flex flex-col items-center justify-center px-4 py-10 bg-[#eef4f3] dark:bg-[#071522] text-slate-900 dark:text-slate-100">
+      {/* Soft industrial-tech welcome backdrop */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_15%_18%,rgba(24,125,115,0.20),transparent_38%),radial-gradient(ellipse_at_88%_78%,rgba(196,85,8,0.16),transparent_36%),linear-gradient(135deg,#f8fbfa_0%,#e7f0ee_48%,#f7f2e9_100%)] dark:bg-[radial-gradient(ellipse_at_15%_18%,rgba(24,125,115,0.28),transparent_38%),radial-gradient(ellipse_at_88%_78%,rgba(196,85,8,0.16),transparent_36%),linear-gradient(135deg,#071522_0%,#102638_52%,#111b2a_100%)]" />
+        <div className="absolute inset-0 opacity-[0.22] dark:opacity-[0.12] bg-[linear-gradient(rgba(22,39,54,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(22,39,54,0.12)_1px,transparent_1px)] bg-[size:42px_42px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
+        <div className="absolute -top-32 -left-28 h-80 w-80 rounded-full bg-teal-400/20 blur-3xl" />
+        <div className="absolute -bottom-36 -right-24 h-96 w-96 rounded-full bg-orange-400/15 blur-3xl" />
+      </div>
       <div className="absolute top-4 right-4">
         <select aria-label="Language / Ngôn ngữ / 语言" value={language} onChange={(event) => setLanguage(event.target.value as 'vi' | 'en' | 'zh')} className="h-9 px-3 text-xs font-semibold bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md">
           <option value="vi">VN</option><option value="en">EN</option><option value="zh">中文</option>
@@ -135,8 +142,8 @@ export function WelcomeScreen({
         </button>
 
         {/* Privacy Caption */}
-        <p className="mt-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-lg">
-          Dữ liệu của mỗi tài khoản Google được lưu trữ riêng tư và giữ nguyên không tự reset.
+        <p className="mt-4 max-w-lg text-sm sm:text-base font-semibold tracking-wide text-[#187D73] dark:text-teal-300 leading-relaxed">
+          Kết nối tiến độ · Đồng hành chất lượng · Bứt phá mục tiêu
         </p>
 
         {/* Subtle Local Workspace Fallback */}
