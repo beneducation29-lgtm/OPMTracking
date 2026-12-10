@@ -1,4 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
+import { Localized } from '../utils/i18n';
 
 export interface ConfirmActionConfig {
   title: string;
@@ -25,6 +26,7 @@ export function ConfirmActionModal({
   if (!config) return null;
 
   return (
+    <Localized>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 p-4"
       role="dialog"
@@ -83,5 +85,6 @@ export function ConfirmActionModal({
         </div>
       </div>
     </div>
+    </Localized>
   );
 }
