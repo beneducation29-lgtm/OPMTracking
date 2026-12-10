@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 export type AppLanguage = 'vi' | 'en' | 'zh';
 const STORAGE_KEY = 'opm_tracking_language_v1';
@@ -35,6 +35,15 @@ const dict: Record<string, [string, string]> = {
   'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.': ['T-7: review dependencies, resources, and deliverables with the owner.', 'T-7：与负责人检查依赖关系、资源和交付进度。'],
   'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.': ['T-14: confirm scope, owner, required evidence, and pre-check schedule.', 'T-14：确认范围、负责人、所需交付物和预检查时间。'],
 
+  'Sức khỏe liên kết công việc': ['Work dependency health', '工作依赖健康度'],
+  'liên kết cần rà soát': ['links need review', '个链接需要检查'],
+  'Không phát hiện phụ thuộc bị nghẽn': ['No blocked dependencies detected', '未发现阻塞的依赖项'],
+  'Các liên kết tiền đề hiện không có lỗi thiếu ID hoặc công việc đang chờ tiền đề chưa hoàn tất.': ['Predecessor links have no missing IDs or tasks waiting on unfinished prerequisites.', '前置任务链接没有缺失 ID，也没有等待未完成前置任务的工作。'],
+  'Liên kết tiền đề không còn tồn tại': ['Predecessor link no longer exists', '前置任务链接不存在'],
+  'Đang chờ công việc tiền đề hoàn tất': ['Waiting for predecessor to finish', '等待前置任务完成'],
+  'Mở công việc': ['Open task', '打开任务'],
+  'Còn ': ['Remaining ', '还剩 '],
+  'Trễ ': ['Overdue by ', '逾期 '],
   'Tiến độ': ['Progress', '进度'], 'Đầu mục công việc': ['Work item', '工作项'],
   'Ngày bắt đầu': ['Start date', '开始日期'], 'Ngày kết thúc': ['End date', '结束日期'],
   'Người phụ trách': ['Assignee', '负责人'], 'Tìm kiếm': ['Search', '搜索'],
@@ -65,9 +74,11 @@ const Ctx = createContext<{language:AppLanguage;setLanguage:(v:AppLanguage)=>voi
 export function LanguageProvider({children}:{children:React.ReactNode}) {
  const [language,setLanguageState]=useState<AppLanguage>(()=>{try{const v=localStorage.getItem(STORAGE_KEY);return v==='en'||v==='zh'?v:'vi';}catch{return 'vi';}});
  const setLanguage=(v:AppLanguage)=>{setLanguageState(v);try{localStorage.setItem(STORAGE_KEY,v);}catch{} document.documentElement.lang=v==='zh'?'zh-CN':v;};
+ useEffect(()=>{document.documentElement.lang=language==='zh'?'zh-CN':language;},[language]);
  const value=useMemo(()=>({language,setLanguage}),[language]);
  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+export function translateText(value:string,language:AppLanguage){return tx(value,language);}
 export function useLanguage(){const v=useContext(Ctx);if(!v)throw new Error('LanguageProvider missing');return v;}
 function mapNode(node:React.ReactNode,lang:AppLanguage):React.ReactNode {
  if(typeof node==='string')return tx(node,lang);
