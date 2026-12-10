@@ -832,7 +832,7 @@ export function createEmptyProject(
       name: projectName,
       description: 'Theo dõi tiến độ dự án thực tế, mốc Checkpoint và đồng bộ Google Workspace.',
       activeSprint: 'Sprint 1',
-      checkpointAlertDays: 5,
+      checkpointAlertDays: 14,
       linkedSheetId: '',
       linkedSheetName: '',
       linkedSheetRange: 'A1:M100',
