@@ -257,17 +257,24 @@ function WorkspaceApp() {
     setProjectSprintDraft(project.activeSprint);
   }, [project.name, project.activeSprint]);
 
-  // Persist local draft smoothly for offline / pre-login testing
+  // Keep offline drafts separate from each signed-in Google account.
+  // Firestore remains the source of truth after sign-in.
+  const [isHydratingAccount, setIsHydratingAccount] = useState(false);
+
   useEffect(() => {
+    if (isHydratingAccount) return;
+    const storageKey = user
+      ? `${LOCAL_STORAGE_KEY}:${user.uid}`
+      : `${LOCAL_STORAGE_KEY}:offline`;
     try {
       localStorage.setItem(
-        LOCAL_STORAGE_KEY,
+        storageKey,
         JSON.stringify({ project, tasks, risks, reports })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [project, tasks, risks, reports]);
+  }, [project, tasks, risks, reports, user?.uid, isHydratingAccount]);
 
   const handleRefreshCalendar = useCallback(
     async (startIso?: string, endIso?: string, targetCalendarId = calendarId) => {
@@ -309,53 +316,83 @@ function WorkspaceApp() {
     }
   }, [accessToken, calendarId, referenceDateIso]);
 
-  // Firestore connection ping + Firebase Auth subscription
+  // Hydrate each Google account independently. Ignore stale async responses
+  // when the active account changes while Firestore is still loading.
   useEffect(() => {
     void testFirestoreConnection();
+    let authRevision = 0;
+
     const unsub = subscribeAuth(async (firebaseUser, token) => {
+      const revision = ++authRevision;
       setUser(firebaseUser);
       setAccessToken(token);
-      if (firebaseUser) {
-        setEnteredWorkspace(true);
-        try {
-          const userProjects = await loadUserProjects(firebaseUser.uid);
-          if (userProjects.length > 0) {
-            const p = userProjects[0];
-            const details = await loadProjectDetails(p.id);
-            setProject(p);
-            setTasks(computeParentPhaseRollups(details.tasks));
-            setRisks(details.risks);
-            setReports(details.reports);
-          } else {
-            const cleanBase = createEmptyProject(
-              firebaseUser.uid,
-              project.name || 'OPM Tracking Workspace'
-            );
-            const seededProject: ProjectConfig = {
-              ...cleanBase.project,
-              id: `opm-${firebaseUser.uid.slice(0, 10)}`,
-              ownerId: firebaseUser.uid,
-            };
-            const seededTasks = tasks.map((t) => ({
-              ...t,
-              projectId: seededProject.id,
-              ownerId: firebaseUser.uid,
-            }));
-            await saveProjectAndTasksToFirestore(
-              firebaseUser.uid,
-              seededProject,
-              seededTasks,
-              true
-            );
-            setProject(seededProject);
-            setTasks(seededTasks);
-          }
-        } catch (err) {
-          console.error(err);
+
+      if (!firebaseUser) {
+        setIsHydratingAccount(false);
+        setEnteredWorkspace(false);
+        setProject(createEmptyProject().project);
+        setTasks([]);
+        setRisks({});
+        setReports([]);
+        return;
+      }
+
+      setIsHydratingAccount(true);
+      setEnteredWorkspace(true);
+      setProject(createEmptyProject(firebaseUser.uid).project);
+      setTasks([]);
+      setRisks({});
+      setReports([]);
+
+      try {
+        const userProjects = await loadUserProjects(firebaseUser.uid);
+        if (revision !== authRevision) return;
+
+        if (userProjects.length > 0) {
+          const p = userProjects[0];
+          const details = await loadProjectDetails(p.id);
+          if (revision !== authRevision) return;
+
+          setProject(p);
+          setTasks(computeParentPhaseRollups(details.tasks));
+          setRisks(details.risks);
+          setReports(details.reports);
+        } else {
+          // Never copy another account's or an offline workspace's tasks
+          // into a newly authenticated account.
+          const cleanBase = createEmptyProject(
+            firebaseUser.uid,
+            'OPM Tracking Workspace'
+          );
+          const seededProject: ProjectConfig = {
+            ...cleanBase.project,
+            id: `opm-${firebaseUser.uid.slice(0, 10)}`,
+            ownerId: firebaseUser.uid,
+          };
+          await saveProjectAndTasksToFirestore(
+            firebaseUser.uid,
+            seededProject,
+            [],
+            true
+          );
+          if (revision !== authRevision) return;
+          setProject(seededProject);
+          setTasks([]);
         }
+      } catch (err) {
+        if (revision === authRevision) {
+          console.error('Không thể đồng bộ workspace của tài khoản Google:', err);
+          showToast('Không thể tải dữ liệu từ tài khoản này. Vui lòng thử tải lại.');
+        }
+      } finally {
+        if (revision === authRevision) setIsHydratingAccount(false);
       }
     });
-    return unsub;
+
+    return () => {
+      authRevision += 1;
+      unsub();
+    };
   }, []);
 
   const cpAlerts = useMemo(
@@ -422,8 +459,12 @@ function WorkspaceApp() {
     setUser(null);
     setAccessToken(null);
     setCalendarEvents([]);
+    setProject(createEmptyProject().project);
+    setTasks([]);
+    setRisks({});
+    setReports([]);
     setEnteredWorkspace(false);
-    showToast('Đã ngắt kết nối tài khoản Google.');
+    showToast('Đã đăng xuất. Dữ liệu tài khoản đã được tách khỏi workspace offline.');
   };
 
   const handleSaveProjectMeta = async () => {
