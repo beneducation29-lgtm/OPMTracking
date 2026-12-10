@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Localized } from '../utils/i18n';
+import { Localized, useLanguage } from '../utils/i18n';
 
 interface WelcomeScreenProps {
   loading: boolean;
@@ -12,11 +12,18 @@ export function WelcomeScreen({
   onGoogleLogin,
   onContinueOffline,
 }: WelcomeScreenProps) {
+  const { language, setLanguage } = useLanguage();
   const [imgError, setImgError] = useState(false);
 
   return (
     <Localized>
+    <Localized>
     <div className="min-h-screen w-full flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-[#F4F3EC] via-[#FAF9F4] to-[#EFEDE4] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="absolute top-4 right-4">
+        <select aria-label="Language / Ngôn ngữ / 语言" value={language} onChange={(event) => setLanguage(event.target.value as 'vi' | 'en' | 'zh')} className="h-9 px-3 text-xs font-semibold bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md">
+          <option value="vi">VN</option><option value="en">EN</option><option value="zh">中文</option>
+        </select>
+      </div>
       <div className="w-full max-w-xl flex flex-col items-center text-center">
         {/* Minimalist Factory Icon */}
         <div className="mb-2 text-[#475569] dark:text-slate-300" aria-hidden="true">
