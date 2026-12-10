@@ -3,8 +3,8 @@
 
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-body: 'Public Sans', system-ui, -apple-system, sans-serif;
+    --font-display: 'Google Sans Flex', 'Google Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'Google Sans Flex', 'Google Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
