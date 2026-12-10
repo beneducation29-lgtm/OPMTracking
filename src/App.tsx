@@ -464,7 +464,7 @@ function WorkspaceApp() {
       const stage = days < 0 ? 'overdue' : days === 0 ? 'due' : [1, 3, 7, 14].includes(days) ? `t${days}` : '';
       if (!stage) continue;
       const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
-      if (localStorage.getItem(dedupeKey)) continue;
+      try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications still work when storage is unavailable. */ }
       const title = days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`;
       const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || 'Chưa giao'} — hạn ${cpDate}`;
       const notice = new Notification(title, { body, tag: dedupeKey });
@@ -473,7 +473,7 @@ function WorkspaceApp() {
         setShowCpAlertModal(true);
         notice.close();
       };
-      localStorage.setItem(dedupeKey, '1');
+      try { localStorage.setItem(dedupeKey, '1'); } catch { /* Avoid blocking the reminder when storage is unavailable. */ }
     }
   }, [enteredWorkspace, notificationsEnabled, tasks, referenceDateIso, project.checkpointAlertDays, user?.uid]);
 
