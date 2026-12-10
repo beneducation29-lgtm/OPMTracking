@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Localized } from '../utils/i18n';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -69,6 +70,7 @@ export function CheckpointAlertModal({
   const hasCritical = overdueCount > 0 || dueTodayCount > 0;
 
   return (
+    <Localized>
     <div
       className="fixed inset-0 z-50 flex flex-col bg-slate-950/85 backdrop-blur-sm sm:p-4 lg:p-6"
       role="dialog"
@@ -369,5 +371,6 @@ export function CheckpointAlertModal({
         </div>
       </div>
     </div>
+    </Localized>
   );
 }
