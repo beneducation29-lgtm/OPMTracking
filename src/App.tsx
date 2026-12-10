@@ -8,7 +8,6 @@ import {
   GanttChartSquare,
   LogOut,
   Pencil,
-  RotateCcw,
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
