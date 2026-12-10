@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Localized } from '../utils/i18n';
 import {
   AlertCircle,
   CalendarClock,
@@ -413,6 +414,7 @@ export function GanttWorkspace({
   };
 
   return (
+    <Localized>
     <div className="flex flex-col gap-3.5 pb-6">
       {/* 1. Streamlined Summary Strip + Live Cross-Feature Connectors */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-xs space-y-3">
@@ -1802,5 +1804,6 @@ export function GanttWorkspace({
         </>
       )}
     </div>
+    </Localized>
   );
 }
