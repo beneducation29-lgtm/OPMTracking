@@ -30,6 +30,7 @@ import {
   computeRealProjectReport,
   computeTimelineMetrics,
   createEmptyProject,
+  diffDays,
   formatIsoDate,
   generateWbsNumbers,
   getCheckpointAlerts,
@@ -255,6 +256,7 @@ function WorkspaceApp() {
   const [confirmConfig, setConfirmConfig] = useState<ConfirmActionConfig | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -447,6 +449,43 @@ function WorkspaceApp() {
       }
     }
     setShowCpAlertModal(false);
+  };
+
+  useEffect(() => {
+    if (!enteredWorkspace || !notificationsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = referenceDateIso;
+    const ownerKey = user?.uid || 'offline';
+    for (const task of tasks) {
+      if (task.isPhase || task.checkpointChecked) continue;
+      const cpDate = task.checkpointDate || (task.isCheckpoint ? task.plannedFinish : '');
+      if (!cpDate) continue;
+      const days = diffDays(today, cpDate);
+      if (days > project.checkpointAlertDays) continue;
+      const stage = days < 0 ? 'overdue' : days === 0 ? 'due' : [1, 3, 7, 14].includes(days) ? `t${days}` : '';
+      if (!stage) continue;
+      const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
+      if (localStorage.getItem(dedupeKey)) continue;
+      const title = days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`;
+      const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || 'Chưa giao'} — hạn ${cpDate}`;
+      const notice = new Notification(title, { body, tag: dedupeKey });
+      notice.onclick = () => {
+        window.focus();
+        setShowCpAlertModal(true);
+        notice.close();
+      };
+      localStorage.setItem(dedupeKey, '1');
+    }
+  }, [enteredWorkspace, notificationsEnabled, tasks, referenceDateIso, project.checkpointAlertDays, user?.uid]);
+
+  const handleEnableNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Trình duyệt này chưa hỗ trợ thông báo trên màn hình.');
+      return;
+    }
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    const enabled = permission === 'granted';
+    setNotificationsEnabled(enabled);
+    showToast(enabled ? 'Đã bật thông báo CP trên màn hình.' : 'Bạn chưa cấp quyền thông báo cho trình duyệt.');
   };
 
   const metrics = useMemo(
@@ -1602,6 +1641,8 @@ function WorkspaceApp() {
         }}
         onSyncCalendar={handleCreateCalendarReminder}
         onJumpToCalendar={() => setActiveTab('calendar')}
+        onEnableNotifications={() => void handleEnableNotifications()}
+        notificationsEnabled={notificationsEnabled}
       />
 
       {/* User Confirmation Dialog for Workspace/Delete Operations */}
