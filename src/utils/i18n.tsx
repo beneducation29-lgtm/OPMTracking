@@ -25,6 +25,15 @@ const dict: Record<string, [string, string]> = {
   'Điều hướng chính': ['Main navigation', '主导航'], 'Điều hướng di động': ['Mobile navigation', '移动导航'],
   'Hủy': ['Cancel', '取消'], 'Xác nhận': ['Confirm', '确认'], 'Đang xử lý...': ['Processing...', '处理中...'],
   'Tìm': ['Search', '搜索'], 'Chọn': ['Select', '选择'], 'Không có dữ liệu': ['No data', '暂无数据'],
+
+  'Gợi ý hành động: ': ['Recommended action: ', '行动建议：'],
+  'Bật thông báo CP trên màn hình': ['Enable desktop checkpoint alerts', '启用桌面检查点提醒'],
+  'Đã bật thông báo trên màn hình': ['Desktop alerts enabled', '桌面提醒已启用'],
+  'Quá hạn: mở escalation ngay, chốt owner và kế hoạch phục hồi trong ngày.': ['Overdue: escalate now; confirm the owner and same-day recovery plan.', '已逾期：立即升级处理，明确负责人并制定当日恢复计划。'],
+  'T-1 / T-0: tổ chức CP war-room, xác nhận evidence và người phê duyệt.': ['T-1 / T-0: run a checkpoint war room; confirm evidence and approver.', 'T-1 / T-0：召开检查点专题会，确认证据材料和审批人。'],
+  'T-3: pre-review hồ sơ, kiểm tra blocker và xác nhận tiêu chí pass/fail.': ['T-3: pre-review documents, clear blockers, and confirm pass/fail criteria.', 'T-3：预审资料，清除阻塞项并确认通过/失败标准。'],
+  'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.': ['T-7: review dependencies, resources, and deliverables with the owner.', 'T-7：与负责人检查依赖关系、资源和交付进度。'],
+  'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.': ['T-14: confirm scope, owner, required evidence, and pre-check schedule.', 'T-14：确认范围、负责人、所需交付物和预检查时间。'],
 };
 function tx(s: string, lang: AppLanguage): string {
   if (lang === 'vi' || !s.trim()) return s;
