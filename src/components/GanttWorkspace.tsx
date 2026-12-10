@@ -453,16 +453,7 @@ export function GanttWorkspace({
     <Localized>
     <div className="flex flex-col gap-3.5 pb-6">
       {/* 1. Streamlined Summary Strip + Live Cross-Feature Connectors */}
-      <div
-        role={isWorkItemsFullscreen ? 'dialog' : undefined}
-        aria-modal={isWorkItemsFullscreen ? true : undefined}
-        aria-labelledby={isWorkItemsFullscreen ? 'work-items-fullscreen-title' : undefined}
-        className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3 ${
-          isWorkItemsFullscreen
-            ? 'fixed inset-0 z-[100] overflow-y-auto rounded-none border-0 p-4 sm:p-8 shadow-none'
-            : 'rounded-xl p-4'
-        }`}
-      >
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3 rounded-xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="font-semibold text-slate-800 dark:text-slate-100">
@@ -586,11 +577,21 @@ export function GanttWorkspace({
           </div>
         </div>
 
-        {/* Work items and departments: compact overview with an optional full-screen workspace. */}
+        {/* Hạng mục & Bộ phận: only this section expands to full screen. */}
+        <div
+          role={isWorkItemsFullscreen ? 'dialog' : undefined}
+          aria-modal={isWorkItemsFullscreen ? true : undefined}
+          aria-labelledby={isWorkItemsFullscreen ? 'work-items-fullscreen-title' : undefined}
+          className={`bg-white dark:bg-slate-900 ${
+            isWorkItemsFullscreen
+              ? 'fixed inset-0 z-[100] overflow-y-auto rounded-none border-0 p-4 sm:p-8 shadow-none'
+              : 'relative'
+          }`}
+        >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="work-items-fullscreen-title" className="text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100">
-              Hạng mục và Bộ phận
+              Hạng mục & Bộ phận
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {phases.length} nhóm · {leafTasks.length} hạng mục · Chọn một nhóm để lọc tiến độ
@@ -600,7 +601,7 @@ export function GanttWorkspace({
             type="button"
             onClick={() => setIsWorkItemsFullscreen((current) => !current)}
             aria-expanded={isWorkItemsFullscreen}
-            aria-label={isWorkItemsFullscreen ? 'Thu nhỏ Hạng mục và Bộ phận' : 'Mở rộng Hạng mục và Bộ phận toàn màn hình'}
+            aria-label={isWorkItemsFullscreen ? 'Thu nhỏ Hạng mục & Bộ phận' : 'Mở rộng Hạng mục & Bộ phận toàn màn hình'}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
           >
             {isWorkItemsFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -712,6 +713,7 @@ export function GanttWorkspace({
               </span>
             </button>
           )}
+        </div>
         </div>
       </div>
 
