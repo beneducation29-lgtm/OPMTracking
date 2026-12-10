@@ -18,7 +18,7 @@ import {
   Pencil,
   Plus,
   ShieldAlert,
-  Sparkles,
+  RotateCcw,
   Sun,
   X,
   ZoomIn,
@@ -50,7 +50,6 @@ interface GanttWorkspaceProps {
   referenceDateIso: string;
   alertWindowDays: number;
   theme: 'light' | 'dark';
-  isPredictingRisks: boolean;
   phaseFilter: string;
   linkedSheetId?: string;
   linkedSheetName?: string;
@@ -66,7 +65,7 @@ interface GanttWorkspaceProps {
   onAlertWindowChange: (days: number) => void;
   onToggleTheme: () => void;
   onOpenCpAlertModal: () => void;
-  onRunRiskPrediction: () => void;
+  onResetData: () => void;
   onDownloadExcel: () => void;
   onExportCsv: () => void;
   onJumpToCalendar: () => void;
@@ -92,7 +91,6 @@ export function GanttWorkspace({
   referenceDateIso,
   alertWindowDays,
   theme,
-  isPredictingRisks,
   phaseFilter,
   linkedSheetId,
   linkedSheetName,
@@ -108,7 +106,7 @@ export function GanttWorkspace({
   onAlertWindowChange,
   onToggleTheme,
   onOpenCpAlertModal,
-  onRunRiskPrediction,
+  onResetData,
   onDownloadExcel,
   onExportCsv,
   onJumpToCalendar,
@@ -740,12 +738,12 @@ export function GanttWorkspace({
 
             <button
               type="button"
-              onClick={onRunRiskPrediction}
-              disabled={isPredictingRisks}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 whitespace-nowrap shrink-0"
+              onClick={onResetData}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap shrink-0"
+              title="Xóa dữ liệu workspace hiện tại sau khi xác nhận"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              {isPredictingRisks ? 'Đang phân tích...' : 'Dự đoán AI'}
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset data
             </button>
 
             <button
