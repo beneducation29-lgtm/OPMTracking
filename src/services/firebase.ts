@@ -29,6 +29,7 @@ import type {
   AutoReport,
   ProjectConfig,
   RiskAssessment,
+  TaskPriority,
   TimelineTask,
 } from '../utils/timeline';
 
@@ -43,6 +44,10 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/tasks',
 ];
+
+function normalizeTaskPriority(value: unknown): TaskPriority {
+  return value === 'P0' || value === 'P1' || value === 'P2' || value === 'P3' ? value : 'P2';
+}
 
 const provider = new GoogleAuthProvider();
 for (const scope of WORKSPACE_SCOPES) {
@@ -389,7 +394,7 @@ export async function saveProjectAndTasksToFirestore(
       assignee: (t.assignee || '').slice(0, 80),
       sprint: (t.sprint || 'Sprint 1').slice(0, 40),
       agileStatus: t.agileStatus,
-      priority: ['P0', 'P1', 'P2', 'P3'].includes(t.priority) ? t.priority : 'P2',
+      priority: normalizeTaskPriority(t.priority),
       storyPoints: Math.min(100, Math.max(0, Math.round(t.storyPoints))),
       predecessorIds: (t.predecessorIds || []).slice(0, 10),
       orderIndex: Math.min(10000, Math.max(0, t.orderIndex)),
@@ -451,7 +456,7 @@ export async function saveSingleTaskToFirestore(
       assignee: (task.assignee || '').slice(0, 80),
       sprint: (task.sprint || 'Sprint 1').slice(0, 40),
       agileStatus: task.agileStatus,
-      priority: ['P0', 'P1', 'P2', 'P3'].includes(task.priority) ? task.priority : 'P2',
+      priority: normalizeTaskPriority(task.priority),
       storyPoints: Math.min(100, Math.max(0, Math.round(task.storyPoints))),
       predecessorIds: (task.predecessorIds || []).slice(0, 10),
       orderIndex: Math.min(10000, Math.max(0, task.orderIndex)),
