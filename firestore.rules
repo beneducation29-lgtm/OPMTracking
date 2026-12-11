@@ -151,7 +151,7 @@ service cloud.firestore {
           isValidId(projectId) &&
           isValidId(taskId) &&
           incoming().id == taskId &&
-          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'wbs', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'priority', 'storyPoints', 'predecessorIds', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'wbs', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'orderIndex', 'createdAt', 'updatedAt']) &&
           incoming().keys().hasOnly(['id', 'projectId', 'ownerId', 'wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'priority', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
