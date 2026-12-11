@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import type {
   ProjectConfig,
   RealProjectReport,
@@ -8,7 +7,7 @@ import type {
 } from './timeline';
 import { computeRealProjectReport, getCheckpointAlerts } from './timeline';
 
-export function exportProjectToExcel(
+export async function exportProjectToExcel(
   project: ProjectConfig,
   tasks: TimelineTask[],
   risks: Record<string, RiskAssessment>,
@@ -17,7 +16,8 @@ export function exportProjectToExcel(
   latestReportSummary?: string,
   realReportOverride?: RealProjectReport,
   calendarEventsCount = 0
-): void {
+): Promise<void> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const realReport = realReportOverride ?? computeRealProjectReport(tasks, referenceDateIso);
 
@@ -37,6 +37,7 @@ export function exportProjectToExcel(
       'Phụ trách': t.assignee,
       Sprint: t.sprint,
       'Trạng thái Agile': t.agileStatus,
+      Priority: t.priority || 'P2',
       'Story Points': t.storyPoints,
       'Google Sheet URL': t.googleSheetUrl || '',
       'Tên Google Sheet': t.googleSheetLabel || '',
@@ -69,6 +70,7 @@ export function exportProjectToExcel(
     { wch: 18 },
     { wch: 22 },
     { wch: 24 },
+    { wch: 12 },
   ];
   XLSX.utils.book_append_sheet(wb, wsTimeline, 'Timeline_WBS');
 

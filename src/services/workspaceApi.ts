@@ -162,7 +162,7 @@ export async function writeSheetValues(
   await googleFetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       spreadsheetId
-    )}/values/${encodeURIComponent(fullRange)}?valueInputOption=USER_ENTERED`,
+    )}/values/${encodeURIComponent(fullRange)}?valueInputOption=RAW`,
     accessToken,
     {
       method: 'PUT',

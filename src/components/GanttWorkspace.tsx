@@ -209,7 +209,8 @@ export function GanttWorkspace({
       completed: 0,
     };
     for (const task of leafTasks) counts[getWorkStatusKey(task)] += 1;
-    return { all: leafTasks.length, ...counts };
+    const delayed = leafTasks.filter((task) => task.agileStatus === 'delayed').length;
+    return { all: leafTasks.length, ...counts, delayed };
   }, [leafTasks]);
 
   const phaseStatusMap = useMemo(() => {

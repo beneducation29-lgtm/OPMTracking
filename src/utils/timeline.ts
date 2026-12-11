@@ -89,14 +89,24 @@ export interface TimelineMetrics {
 }
 
 export function parseIsoDate(iso: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
-  if (!match) {
-    return new Date(Date.UTC(2026, 11, 9));
+  const match = typeof iso === 'string'
+    ? /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(iso.trim())
+    : null;
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const parsed = new Date(Date.UTC(year, month, day));
+    if (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month &&
+      parsed.getUTCDate() === day
+    ) return parsed;
   }
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  return new Date(Date.UTC(year, month, day));
+
+  // Invalid/missing dates should not silently become a stale hard-coded day.
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
 export function formatIsoDate(date: Date): string {
@@ -446,6 +456,7 @@ export const SHEET_HEADER_ROW = [
   'Latest Action',
   'Google Sheet URL',
   'Sheet Label',
+  'Priority',
 ];
 
 export function tasksToSheetRows(
@@ -475,6 +486,7 @@ export function tasksToSheetRows(
       t.actionHistory?.[0] || '',
       t.googleSheetUrl || '',
       t.googleSheetLabel || '',
+      t.priority || 'P2',
     ]);
   }
   return rows;
@@ -484,7 +496,7 @@ export function parseSheetRowsToTasks(
   rows: string[][],
   projectId: string,
   ownerId: string,
-  fallbackDateIso = '2026-12-09'
+  fallbackDateIso = formatIsoDate(new Date())
 ): TimelineTask[] {
   if (!rows || rows.length <= 1) return [];
   const dataRows = rows.slice(1).filter((r) => r.some((cell) => cell && cell.trim().length > 0));
@@ -539,6 +551,10 @@ export function parseSheetRowsToTasks(
     const latestAction = (cols[16] ?? '').trim();
     const sheetUrlCheck = normalizeGoogleSheetUrl(cols[17] ?? '');
     const sheetLabel = (cols[18] ?? '').trim().slice(0, 80);
+    const rawPriority = (cols[19] ?? '').trim().toUpperCase();
+    const priority: TaskPriority = ['P0', 'P1', 'P2', 'P3'].includes(rawPriority)
+      ? rawPriority as TaskPriority
+      : 'P2';
 
     return {
       id,
@@ -562,6 +578,7 @@ export function parseSheetRowsToTasks(
       assignee: (cols[8] ?? 'Chưa giao').trim().slice(0, 80),
       sprint: (cols[9] ?? 'Sprint 1').trim().slice(0, 40),
       agileStatus,
+      priority,
       storyPoints,
       predecessorIds: [],
       googleSheetUrl: sheetUrlCheck.valid && sheetUrlCheck.url ? sheetUrlCheck.url : undefined,
@@ -892,10 +909,12 @@ export const STATUS_LABELS_VI: Record<AgileStatus, string> = {
 };
 
 function escapeCsvCell(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+  // Prevent spreadsheet formula injection when a CSV is opened in Excel/Sheets.
+  const safeValue = /^[\\t\\r\\n ]*[=+@-]/.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(safeValue)) {
+    return `"${safeValue.replace(/"/g, '""')}"`;
   }
-  return value;
+  return safeValue;
 }
 
 export function tasksToCsvString(tasks: TimelineTask[]): string {
@@ -912,6 +931,7 @@ export function tasksToCsvString(tasks: TimelineTask[]): string {
     'Link Google Sheet',
     'Tên hiển thị Sheet',
     'Tiến độ (%)',
+    'Priority',
   ];
   const lines = [header.map(escapeCsvCell).join(',')];
 
@@ -934,6 +954,7 @@ export function tasksToCsvString(tasks: TimelineTask[]): string {
         t.googleSheetUrl || '',
         t.googleSheetLabel || '',
         `${t.progress}%`,
+        t.priority || 'P2',
       ]
         .map((v) => escapeCsvCell(String(v)))
         .join(',')

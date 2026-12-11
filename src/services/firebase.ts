@@ -6,6 +6,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   collection,
   deleteDoc,
@@ -19,6 +20,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -27,6 +29,7 @@ import type {
   AutoReport,
   ProjectConfig,
   RiskAssessment,
+  TaskPriority,
   TimelineTask,
 } from '../utils/timeline';
 
@@ -41,6 +44,10 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/tasks',
 ];
+
+function normalizeTaskPriority(value: unknown): TaskPriority {
+  return value === 'P0' || value === 'P1' || value === 'P2' || value === 'P3' ? value : 'P2';
+}
 
 const provider = new GoogleAuthProvider();
 for (const scope of WORKSPACE_SCOPES) {
@@ -196,10 +203,14 @@ export async function loadProjectDetails(
   let reports: AutoReport[] = [];
 
   try {
-    const tSnap = await getDocs(
-      query(collection(db, tasksPath), orderBy('orderIndex', 'asc'), limit(150))
-    );
-    tasks = tSnap.docs.map((d) => {
+    let taskCursor: QueryDocumentSnapshot | undefined;
+    let tasksPage;
+    do {
+      const tasksQuery = taskCursor
+        ? query(collection(db, tasksPath), orderBy('orderIndex', 'asc'), startAfter(taskCursor), limit(150))
+        : query(collection(db, tasksPath), orderBy('orderIndex', 'asc'), limit(150));
+      tasksPage = await getDocs(tasksQuery);
+      tasks.push(...tasksPage.docs.map((d) => {
       const v = d.data();
       return {
         id: String(v.id),
@@ -236,28 +247,42 @@ export async function loadProjectDetails(
         googleSheetLabel: v.googleSheetLabel ? String(v.googleSheetLabel) : undefined,
         orderIndex: Number(v.orderIndex ?? 0),
       };
-    });
+      }));
+      taskCursor = tasksPage.docs.length === 150
+        ? tasksPage.docs[tasksPage.docs.length - 1]
+        : undefined;
+    } while (taskCursor);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, tasksPath);
   }
 
   try {
-    const rSnap = await getDocs(query(collection(db, risksPath), limit(150)));
-    for (const d of rSnap.docs) {
-      const v = d.data();
-      risks[d.id] = {
-        taskId: String(v.id),
-        missProbability: Number(v.missProbability ?? 0),
-        severityScore: Number(v.severityScore ?? 0),
-        severityLabel: String(v.severityLabel ?? ''),
-        recommendedAction: String(v.recommendedAction ?? ''),
-        confidence: Number(v.confidence ?? 0),
-        evaluatedAt:
-          v.evaluatedAt && typeof v.evaluatedAt.toDate === 'function'
-            ? v.evaluatedAt.toDate().toISOString()
-            : new Date().toISOString(),
-      };
-    }
+    let riskCursor: QueryDocumentSnapshot | undefined;
+    let riskPage;
+    do {
+      const riskQuery = riskCursor
+        ? query(collection(db, risksPath), startAfter(riskCursor), limit(150))
+        : query(collection(db, risksPath), limit(150));
+      riskPage = await getDocs(riskQuery);
+      for (const d of riskPage.docs) {
+        const v = d.data();
+        risks[d.id] = {
+          taskId: String(v.id),
+          missProbability: Number(v.missProbability ?? 0),
+          severityScore: Number(v.severityScore ?? 0),
+          severityLabel: String(v.severityLabel ?? ''),
+          recommendedAction: String(v.recommendedAction ?? ''),
+          confidence: Number(v.confidence ?? 0),
+          evaluatedAt:
+            v.evaluatedAt && typeof v.evaluatedAt.toDate === 'function'
+              ? v.evaluatedAt.toDate().toISOString()
+              : new Date().toISOString(),
+        };
+      }
+      riskCursor = riskPage.docs.length === 150
+        ? riskPage.docs[riskPage.docs.length - 1]
+        : undefined;
+    } while (riskCursor);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, risksPath);
   }
@@ -327,20 +352,29 @@ export async function saveProjectAndTasksToFirestore(
   const existingIds = new Set<string>();
   if (!isNewProject) {
     try {
-      const existingSnap = await getDocs(
-        query(collection(db, `projects/${project.id}/tasks`), limit(150))
-      );
-      for (const d of existingSnap.docs) {
-        existingIds.add(d.id);
-      }
-    } catch {
-      // Ignore pre-read error and proceed
+      const taskCollection = collection(db, `projects/${project.id}/tasks`);
+      let cursor: QueryDocumentSnapshot | undefined;
+      let existingPage;
+      do {
+        const existingQuery = cursor
+          ? query(taskCollection, startAfter(cursor), limit(450))
+          : query(taskCollection, limit(450));
+        existingPage = await getDocs(existingQuery);
+        for (const d of existingPage.docs) existingIds.add(d.id);
+        cursor = existingPage.docs.length === 450
+          ? existingPage.docs[existingPage.docs.length - 1]
+          : undefined;
+      } while (cursor);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, `projects/${project.id}/tasks`);
     }
   }
 
-  // Batch up to 100 tasks cleanly
-  const batch = writeBatch(db);
-  for (const t of tasks.slice(0, 100)) {
+  // Firestore allows at most 500 writes per batch. Keep headroom for future
+  // metadata writes and persist every task instead of silently truncating at 100.
+  for (let offset = 0; offset < tasks.length; offset += 450) {
+    const batch = writeBatch(db);
+    for (const t of tasks.slice(offset, offset + 450)) {
     const taskRef = doc(db, 'projects', project.id, 'tasks', t.id);
     const payload: Record<string, unknown> = {
       id: t.id,
@@ -360,7 +394,7 @@ export async function saveProjectAndTasksToFirestore(
       assignee: (t.assignee || '').slice(0, 80),
       sprint: (t.sprint || 'Sprint 1').slice(0, 40),
       agileStatus: t.agileStatus,
-      priority: ['P0', 'P1', 'P2', 'P3'].includes(t.priority) ? t.priority : 'P2',
+      priority: normalizeTaskPriority(t.priority),
       storyPoints: Math.min(100, Math.max(0, Math.round(t.storyPoints))),
       predecessorIds: (t.predecessorIds || []).slice(0, 10),
       orderIndex: Math.min(10000, Math.max(0, t.orderIndex)),
@@ -384,11 +418,12 @@ export async function saveProjectAndTasksToFirestore(
       payload.createdAt = serverTimestamp();
       batch.set(taskRef, payload);
     }
-  }
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `projects/${project.id}/tasks`);
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `projects/${project.id}/tasks`);
+    }
   }
 }
 
@@ -421,7 +456,7 @@ export async function saveSingleTaskToFirestore(
       assignee: (task.assignee || '').slice(0, 80),
       sprint: (task.sprint || 'Sprint 1').slice(0, 40),
       agileStatus: task.agileStatus,
-      priority: ['P0', 'P1', 'P2', 'P3'].includes(task.priority) ? task.priority : 'P2',
+      priority: normalizeTaskPriority(task.priority),
       storyPoints: Math.min(100, Math.max(0, Math.round(task.storyPoints))),
       predecessorIds: (task.predecessorIds || []).slice(0, 10),
       orderIndex: Math.min(10000, Math.max(0, task.orderIndex)),
@@ -471,12 +506,20 @@ export async function clearProjectWorkspaceData(uid: string, projectId: string):
     throw new Error('Không tìm thấy workspace thuộc tài khoản Google hiện tại.');
   }
   for (const childCollection of ['tasks', 'riskAssessments', 'reports']) {
-    const snapshot = await getDocs(collection(db, 'projects', projectId, childCollection));
-    for (let offset = 0; offset < snapshot.docs.length; offset += 450) {
+    const childRef = collection(db, 'projects', projectId, childCollection);
+    let cursor: QueryDocumentSnapshot | undefined;
+    let page;
+    do {
+      const pageQuery = cursor
+        ? query(childRef, startAfter(cursor), limit(450))
+        : query(childRef, limit(450));
+      page = await getDocs(pageQuery);
+      if (page.empty) break;
       const batch = writeBatch(db);
-      for (const item of snapshot.docs.slice(offset, offset + 450)) batch.delete(item.ref);
+      for (const item of page.docs) batch.delete(item.ref);
+      cursor = page.docs.length === 450 ? page.docs[page.docs.length - 1] : undefined;
       await batch.commit();
-    }
+    } while (cursor);
   }
   await setDoc(projectRef, {
     linkedSheetId: '',
@@ -491,25 +534,27 @@ export async function saveRiskAssessmentsToFirestore(
   assessments: RiskAssessment[]
 ): Promise<void> {
   if (assessments.length === 0) return;
-  const batch = writeBatch(db);
-  for (const r of assessments) {
-    const ref = doc(db, 'projects', projectId, 'riskAssessments', r.taskId);
-    batch.set(ref, {
-      id: r.taskId,
-      projectId,
-      ownerId: uid,
-      missProbability: r.missProbability,
-      severityScore: r.severityScore,
-      severityLabel: r.severityLabel.slice(0, 80),
-      recommendedAction: r.recommendedAction.slice(0, 60),
-      confidence: r.confidence,
-      evaluatedAt: serverTimestamp(),
-    });
-  }
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `projects/${projectId}/riskAssessments`);
+  for (let offset = 0; offset < assessments.length; offset += 450) {
+    const batch = writeBatch(db);
+    for (const r of assessments.slice(offset, offset + 450)) {
+      const ref = doc(db, 'projects', projectId, 'riskAssessments', r.taskId);
+      batch.set(ref, {
+        id: r.taskId,
+        projectId,
+        ownerId: uid,
+        missProbability: r.missProbability,
+        severityScore: r.severityScore,
+        severityLabel: r.severityLabel.slice(0, 80),
+        recommendedAction: r.recommendedAction.slice(0, 60),
+        confidence: r.confidence,
+        evaluatedAt: serverTimestamp(),
+      });
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `projects/${projectId}/riskAssessments`);
+    }
   }
 }
 
