@@ -45,6 +45,7 @@ import {
   type ProjectConfig,
   type RiskAssessment,
   type TimelineTask,
+  type TaskPriority,
 } from './utils/timeline';
 import { exportProjectToExcel } from './utils/excelExport';
 import {
@@ -758,6 +759,23 @@ function WorkspaceApp() {
     showToast(`Đã xác nhận kiểm tra ${urgentIds.size} mốc Checkpoint sắp đến hạn.`);
     if (user) {
       await saveProjectAndTasksToFirestore(user.uid, project, nextTasks, false);
+    }
+  };
+
+  const handleChangeTaskPriority = async (taskId: string, priority: TaskPriority) => {
+    const nextTasks = tasks.map((task) =>
+      task.id === taskId ? { ...task, priority } : task
+    );
+    setTasks(nextTasks);
+    const changed = nextTasks.find((task) => task.id === taskId);
+    if (user && changed) {
+      try {
+        await saveSingleTaskToFirestore(user.uid, project.id, changed, false);
+        showToast(`Đã cập nhật ưu tiên ${priority}.`);
+      } catch (error) {
+        console.error('Không thể lưu mức ưu tiên:', error);
+        showToast('Không thể lưu mức ưu tiên. Vui lòng thử lại.');
+      }
     }
   };
 
@@ -1506,6 +1524,7 @@ function WorkspaceApp() {
               }}
               onQuickProgressChange={(id, p) => void handleQuickProgressChange(id, p)}
               onChangeTaskStatus={(id, status) => void handleMoveAgileStatus(id, status)}
+              onChangeTaskPriority={(id, priority) => void handleChangeTaskPriority(id, priority)}
               onReorderTasks={(sourceId, targetId) => void handleReorderTasks(sourceId, targetId)}
               onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
               onAttachTaskSheet={(id, url, label) => void handleAttachTaskSheet(id, url, label)}
