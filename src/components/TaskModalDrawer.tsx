@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { AgileStatus, PhaseColor, TimelineTask } from '../utils/timeline';
+import type { AgileStatus, PhaseColor, TaskPriority, TimelineTask } from '../utils/timeline';
 import { formatMmDd, normalizeGoogleSheetUrl, pushActionHistory } from '../utils/timeline';
 
 interface TaskModalDrawerProps {
@@ -593,6 +593,22 @@ export function TaskModalDrawer({
                     <option value="cp_review">Chờ duyệt CP</option>
                     <option value="delayed">Trì hoãn / Vướng mắc</option>
                     <option value="done">Hoàn thành</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="task-priority-select" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Mức ưu tiên
+                  </label>
+                  <select
+                    id="task-priority-select"
+                    value={draft.priority || 'P2'}
+                    onChange={(e) => setDraft({ ...draft, priority: e.target.value as TaskPriority })}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="P0">P0 – Khẩn cấp</option>
+                    <option value="P1">P1 – Cao</option>
+                    <option value="P2">P2 – Bình thường</option>
+                    <option value="P3">P3 – Thấp</option>
                   </select>
                 </div>
               </div>
