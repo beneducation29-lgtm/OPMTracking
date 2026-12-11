@@ -126,13 +126,13 @@ export function CheckpointAlertModal({
                 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50 mt-0.5 text-balance"
               >
                 {urgentAlerts.length > 0
-                  ? `Cảnh báo kiểm tra ${urgentAlerts.length} Mốc Kiểm Soát (CP) sắp đến hạn`
-                  : 'Trạng thái Mốc Kiểm Soát (CP) an toàn'}
+                  ? `Smart Checkpoint: ${urgentAlerts.length} hạng mục cần chú ý`
+                  : 'Không có cảnh báo tiến độ hoặc Checkpoint'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
                 {urgentAlerts.length > 0
-                  ? `Cảnh báo toàn màn hình cho các hạng mục Checkpoint chưa xác nhận check trong ngưỡng ${alertWindowDays} ngày tới.`
-                  : `Không có mốc Checkpoint nào quá hạn hoặc cần kiểm tra trong ngưỡng ${alertWindowDays} ngày tới.`}
+                  ? `Kết hợp hạn Checkpoint, ngày kết thúc kế hoạch và độ lệch tiến độ thực tế so với kế hoạch. Đây là cảnh báo theo quy tắc, không phải dự báo AI.`
+                  : `Không phát hiện hạng mục có Checkpoint hoặc tiến độ cần cảnh báo.`}
               </p>
             </div>
           </div>
@@ -151,7 +151,7 @@ export function CheckpointAlertModal({
         {/* Real-Time Summary KPI Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 divide-y lg:divide-y-0 divide-x divide-slate-200 dark:divide-slate-800 shrink-0">
           <div className="px-5 sm:px-8 py-3.5">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Quá hạn CP</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Hạng mục quá hạn</p>
             <p className="text-2xl font-bold font-mono-tabular text-red-600 dark:text-red-400 mt-0.5">
               {overdueCount}
             </p>
@@ -171,7 +171,7 @@ export function CheckpointAlertModal({
             </p>
           </div>
           <div className="px-5 sm:px-8 py-3.5">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Đã xác nhận check</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">CP đã xác nhận check</p>
             <p className="text-2xl font-bold font-mono-tabular text-emerald-600 dark:text-emerald-400 mt-0.5">
               {checkedCpCount}
             </p>
@@ -291,6 +291,12 @@ export function CheckpointAlertModal({
                         </div>
                       </div>
 
+                      {alert.riskReason && (
+                        <div className="rounded-md border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                          <span className="font-semibold">Lý do cảnh báo: </span>{alert.riskReason}
+                          {typeof alert.riskScore === 'number' && <span className="ml-2 font-semibold">Risk score {alert.riskScore}/100</span>}
+                        </div>
+                      )}
                       <div className="rounded-md border border-blue-200 dark:border-blue-900/70 bg-blue-50/70 dark:bg-blue-950/30 px-3 py-2 text-xs text-blue-800 dark:text-blue-200">
                         <span className="font-semibold">Gợi ý hành động: </span>{actionHint}
                       </div>
@@ -312,14 +318,16 @@ export function CheckpointAlertModal({
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/70">
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onToggleCheckpointChecked(t.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-md hover:bg-emerald-700 whitespace-nowrap"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Đánh dấu đã check
-                        </button>
+                        {(t.isCheckpoint || Boolean(t.checkpointDate)) && !t.checkpointChecked && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleCheckpointChecked(t.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-md hover:bg-emerald-700 whitespace-nowrap"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Đánh dấu đã check CP
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

@@ -31,6 +31,7 @@ import type {
   AgileStatus,
   CheckpointAlert,
   RiskAssessment,
+  TaskPriority,
   TimelineTask,
 } from '../utils/timeline';
 import {
@@ -49,7 +50,9 @@ export type StatusFilterKey = 'ALL' | 'open' | 'ongoing' | 'monitoring' | 'compl
 type WorkStatusKey = Exclude<StatusFilterKey, 'ALL'>;
 
 function getWorkStatusKey(task: TimelineTask): WorkStatusKey {
-  if (task.progress >= 100 || task.agileStatus === 'done') return 'completed';
+  // Status is an independently editable workflow field; do not infer it from
+  // progress because a task can be 100% and still await checkpoint review.
+  if (task.agileStatus === 'done') return 'completed';
   if (task.agileStatus === 'delayed' || task.agileStatus === 'cp_review') return 'monitoring';
   if (task.agileStatus === 'in_progress') return 'ongoing';
   return 'open';
@@ -78,6 +81,8 @@ interface GanttWorkspaceProps {
   onSelectTask: (task: TimelineTask) => void;
   onQuickProgressChange: (taskId: string, progress: number) => void;
   onChangeTaskStatus: (taskId: string, status: AgileStatus) => void;
+  onChangeTaskPriority: (taskId: string, priority: TaskPriority) => void;
+  onReorderTasks: (sourceId: string, targetId: string) => void;
   onToggleCheckpointChecked: (taskId: string) => void;
   onAttachTaskSheet: (taskId: string, url: string, label?: string) => void;
   onAddTask: (isPhase: boolean, parentPhaseId?: string) => void;
@@ -119,6 +124,8 @@ export function GanttWorkspace({
   onSelectTask,
   onQuickProgressChange,
   onChangeTaskStatus,
+  onChangeTaskPriority,
+  onReorderTasks,
   onToggleCheckpointChecked,
   onAttachTaskSheet,
   onAddTask,
@@ -139,6 +146,7 @@ export function GanttWorkspace({
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('both');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [dayWidth, setDayWidth] = useState<number>(30);
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
 
   const [editingSheetTaskId, setEditingSheetTaskId] = useState<string | null>(null);
   const [sheetUrlDraft, setSheetUrlDraft] = useState<string>('');
@@ -913,17 +921,13 @@ export function GanttWorkspace({
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className="font-semibold whitespace-nowrap">
-              Cảnh báo Checkpoint ({urgentAlerts.length}):
+              Smart Checkpoint ({urgentAlerts.length}):
             </span>
             <span className="truncate text-amber-900 dark:text-amber-300">
               {urgentAlerts
                 .slice(0, 3)
                 .map((a) =>
-                  a.daysUntilCp < 0
-                    ? `${a.task.title} (trễ ${Math.abs(a.daysUntilCp)} ngày)`
-                    : a.daysUntilCp === 0
-                      ? `${a.task.title} (hôm nay)`
-                      : `${a.task.title} (còn ${a.daysUntilCp} ngày)`
+                  `${a.task.title} · ${a.riskReason || (a.daysUntilCp < 0 ? `trễ ${Math.abs(a.daysUntilCp)} ngày` : a.daysUntilCp === 0 ? 'đến hạn hôm nay' : `còn ${a.daysUntilCp} ngày`)}`
                 )
                 .join(' · ')}
             </span>
@@ -938,11 +942,20 @@ export function GanttWorkspace({
             </button>
             <button
               type="button"
-              onClick={() => onToggleCheckpointChecked(urgentAlerts[0].task.id)}
-              className="px-2.5 py-1 text-xs font-medium bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 whitespace-nowrap"
+              onClick={() => onSelectTask(urgentAlerts[0].task)}
+              className="px-2.5 py-1 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
             >
-              Đã check &ldquo;{urgentAlerts[0].task.taskCode || urgentAlerts[0].task.wbs}&rdquo;
+              Xem hạng mục rủi ro cao
             </button>
+            {Boolean(urgentAlerts[0].task.checkpointDate || urgentAlerts[0].task.isCheckpoint) && !urgentAlerts[0].task.checkpointChecked && (
+              <button
+                type="button"
+                onClick={() => onToggleCheckpointChecked(urgentAlerts[0].task.id)}
+                className="px-2.5 py-1 text-xs font-medium bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 whitespace-nowrap"
+              >
+                Đã check CP
+              </button>
+            )}
             <button
               type="button"
               onClick={onJumpToCalendar}
@@ -1060,8 +1073,29 @@ export function GanttWorkspace({
                           <div
                             key={task.id}
                             data-testid="wbs-row"
+                            draggable
+                            onDragStart={(event) => {
+                              setDraggedTaskId(task.id);
+                              event.dataTransfer.effectAllowed = 'move';
+                              event.dataTransfer.setData('text/plain', task.id);
+                            }}
+                            onDragOver={(event) => {
+                              if (draggedTaskId) {
+                                event.preventDefault();
+                                event.dataTransfer.dropEffect = 'move';
+                              }
+                            }}
+                            onDrop={(event) => {
+                              event.preventDefault();
+                              const sourceId = event.dataTransfer.getData('text/plain') || draggedTaskId;
+                              if (sourceId) onReorderTasks(sourceId, task.id);
+                              setDraggedTaskId(null);
+                            }}
+                            onDragEnd={() => setDraggedTaskId(null)}
                             style={{ height: ROW_HEIGHT }}
-                            className={`grid grid-cols-[minmax(200px,1fr)_64px_92px] items-center border-b border-slate-100 dark:border-slate-800 text-xs transition-colors ${
+                            className={`grid grid-cols-[minmax(200px,1fr)_64px_92px] items-center border-b border-slate-100 dark:border-slate-800 text-xs transition-colors cursor-grab active:cursor-grabbing ${
+                              draggedTaskId === task.id ? 'opacity-40' : ''
+                            } ${
                               task.isPhase
                                 ? 'bg-slate-50/90 dark:bg-slate-800/50 font-semibold text-slate-900 dark:text-slate-100'
                                 : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200'
@@ -1121,6 +1155,20 @@ export function GanttWorkspace({
                                 ) : (
                                   <div className="leading-tight">
                                     <div className="flex items-center gap-1.5 truncate">
+                                      <select
+                                        aria-label={`Mức ưu tiên ${task.title}`}
+                                        title="Mức ưu tiên P0–P3"
+                                        value={task.priority || 'P2'}
+                                        onChange={(event) => onChangeTaskPriority(task.id, event.target.value as TaskPriority)}
+                                        onClick={(event) => event.stopPropagation()}
+                                        onMouseDown={(event) => event.stopPropagation()}
+                                        className={`shrink-0 rounded border px-1 py-0.5 text-[9px] font-bold bg-white dark:bg-slate-900 ${task.priority === 'P0' ? 'border-red-300 text-red-700 dark:text-red-300' : task.priority === 'P1' ? 'border-orange-300 text-orange-700 dark:text-orange-300' : task.priority === 'P3' ? 'border-slate-300 text-slate-600 dark:text-slate-300' : 'border-blue-200 text-blue-700 dark:text-blue-300'}`}
+                                      >
+                                        <option value="P0">P0</option>
+                                        <option value="P1">P1</option>
+                                        <option value="P2">P2</option>
+                                        <option value="P3">P3</option>
+                                      </select>
                                       {task.taskCode && (
                                         <span className="font-mono-tabular text-[10px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
                                           {task.taskCode}
@@ -1185,12 +1233,19 @@ export function GanttWorkspace({
                             </div>
 
                             <div className="px-1 h-full flex items-center justify-center">
-                              <span
-                                title={`Status: ${rowStatus.label}`}
-                                className={`inline-flex max-w-full items-center justify-center rounded-md border px-1.5 py-1 text-[9px] sm:text-[10px] leading-none font-semibold whitespace-nowrap ${rowStatus.className}`}
+                              <select
+                                aria-label={`Chỉnh sửa Status: ${task.title}`}
+                                title="Chỉnh sửa trạng thái"
+                                value={task.agileStatus}
+                                onChange={(event) => onChangeTaskStatus(task.id, event.target.value as AgileStatus)}
+                                className={`w-full max-w-full rounded-md border px-1 py-1 text-[9px] sm:text-[10px] leading-none font-semibold bg-white dark:bg-slate-900 ${rowStatus.className}`}
                               >
-                                {rowStatus.label}
-                              </span>
+                                <option value="backlog">Open</option>
+                                <option value="in_progress">On-going</option>
+                                <option value="cp_review">CP Review</option>
+                                <option value="delayed">Monitoring</option>
+                                <option value="done">Completed</option>
+                              </select>
                             </div>
                           </div>
                         );
