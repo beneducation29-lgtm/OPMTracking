@@ -252,22 +252,32 @@ export async function loadProjectDetails(
   }
 
   try {
-    const rSnap = await getDocs(query(collection(db, risksPath), limit(150)));
-    for (const d of rSnap.docs) {
-      const v = d.data();
-      risks[d.id] = {
-        taskId: String(v.id),
-        missProbability: Number(v.missProbability ?? 0),
-        severityScore: Number(v.severityScore ?? 0),
-        severityLabel: String(v.severityLabel ?? ''),
-        recommendedAction: String(v.recommendedAction ?? ''),
-        confidence: Number(v.confidence ?? 0),
-        evaluatedAt:
-          v.evaluatedAt && typeof v.evaluatedAt.toDate === 'function'
-            ? v.evaluatedAt.toDate().toISOString()
-            : new Date().toISOString(),
-      };
-    }
+    let riskCursor: QueryDocumentSnapshot | undefined;
+    let riskPage;
+    do {
+      const riskQuery = riskCursor
+        ? query(collection(db, risksPath), startAfter(riskCursor), limit(150))
+        : query(collection(db, risksPath), limit(150));
+      riskPage = await getDocs(riskQuery);
+      for (const d of riskPage.docs) {
+        const v = d.data();
+        risks[d.id] = {
+          taskId: String(v.id),
+          missProbability: Number(v.missProbability ?? 0),
+          severityScore: Number(v.severityScore ?? 0),
+          severityLabel: String(v.severityLabel ?? ''),
+          recommendedAction: String(v.recommendedAction ?? ''),
+          confidence: Number(v.confidence ?? 0),
+          evaluatedAt:
+            v.evaluatedAt && typeof v.evaluatedAt.toDate === 'function'
+              ? v.evaluatedAt.toDate().toISOString()
+              : new Date().toISOString(),
+        };
+      }
+      riskCursor = riskPage.docs.length === 150
+        ? riskPage.docs[riskPage.docs.length - 1]
+        : undefined;
+    } while (riskCursor);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, risksPath);
   }
