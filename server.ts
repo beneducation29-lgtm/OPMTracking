@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
+import { requireVerifiedFirebaseUser } from './src/services/apiAuth';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -76,6 +77,8 @@ async function startServer() {
   });
 
   app.post('/api/ai/predict-risks', async (req: Request, res: Response) => {
+    const uid = await requireVerifiedFirebaseUser(req, res);
+    if (!uid) return;
     try {
       const { projectName, referenceDate, tasks } = req.body as {
         projectName?: string;
@@ -217,6 +220,8 @@ async function startServer() {
   });
 
   app.post('/api/ai/auto-report', async (req: Request, res: Response) => {
+    const uid = await requireVerifiedFirebaseUser(req, res);
+    if (!uid) return;
     try {
       const { project, tasks, riskAssessments, metrics, referenceDate } = req.body as {
         project?: { name: string; activeSprint: string; checkpointAlertDays: number };
