@@ -49,7 +49,9 @@ export type StatusFilterKey = 'ALL' | 'open' | 'ongoing' | 'monitoring' | 'compl
 type WorkStatusKey = Exclude<StatusFilterKey, 'ALL'>;
 
 function getWorkStatusKey(task: TimelineTask): WorkStatusKey {
-  if (task.progress >= 100 || task.agileStatus === 'done') return 'completed';
+  // Status is an independently editable workflow field; do not infer it from
+  // progress because a task can be 100% and still await checkpoint review.
+  if (task.agileStatus === 'done') return 'completed';
   if (task.agileStatus === 'delayed' || task.agileStatus === 'cp_review') return 'monitoring';
   if (task.agileStatus === 'in_progress') return 'ongoing';
   return 'open';
