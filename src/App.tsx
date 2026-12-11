@@ -464,6 +464,26 @@ function WorkspaceApp() {
     }
   }, [enteredWorkspace, notificationsEnabled, tasks, referenceDateIso, project.checkpointAlertDays, user?.uid, language]);
 
+  useEffect(() => {
+    if (!enteredWorkspace || !notificationsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const ownerKey = user?.uid || 'offline';
+    for (const alert of cpAlerts) {
+      if (!alert.riskReason || !alert.needsCheck) continue;
+      const dedupeKey = `opm_schedule_risk_${ownerKey}_${alert.task.id}_${referenceDateIso}`;
+      try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications remain available without storage. */ }
+      const notice = new Notification(
+        alert.urgency === 'critical' || alert.urgency === 'overdue' ? 'Cảnh báo nguy cơ trễ nghiêm trọng' : 'Cảnh báo nguy cơ trễ tiến độ',
+        { body: `${alert.task.title} · ${alert.riskReason}`, tag: dedupeKey }
+      );
+      notice.onclick = () => {
+        window.focus();
+        setShowCpAlertModal(true);
+        notice.close();
+      };
+      try { localStorage.setItem(dedupeKey, '1'); } catch { /* Ignore notification dedupe storage errors. */ }
+    }
+  }, [enteredWorkspace, notificationsEnabled, cpAlerts, referenceDateIso, user?.uid]);
+
   const handleEnableNotifications = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       showToast('Trình duyệt này chưa hỗ trợ thông báo trên màn hình.');
@@ -749,7 +769,13 @@ function WorkspaceApp() {
   };
 
   const handleCheckAllUrgentCheckpoints = async () => {
-    const urgentIds = new Set(cpAlerts.filter((a) => a.needsCheck).map((a) => a.task.id));
+    // Only actual checkpoints can be marked as checked. Schedule-risk alerts
+    // require an action plan, not a false checkpoint acknowledgement.
+    const urgentIds = new Set(
+      cpAlerts
+        .filter((a) => a.needsCheck && (a.task.isCheckpoint || Boolean(a.task.checkpointDate)))
+        .map((a) => a.task.id)
+    );
     if (urgentIds.size === 0) return;
     const nextTasks = computeParentPhaseRollups(
       tasks.map((t) => (urgentIds.has(t.id) ? { ...t, checkpointChecked: true } : t))
