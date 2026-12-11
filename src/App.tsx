@@ -49,6 +49,7 @@ import {
 } from './utils/timeline';
 import { exportProjectToExcel } from './utils/excelExport';
 import {
+  auth,
   clearProjectWorkspaceData,
   deleteTaskFromFirestore,
   loadProjectDetails,
@@ -903,9 +904,11 @@ function WorkspaceApp() {
     setIsPredictingRisks(true);
     setAiRiskError(null);
     try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       const res = await fetch('/api/ai/predict-risks', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({
           projectName: project.name,
           referenceDate: referenceDateIso,
@@ -940,9 +943,11 @@ function WorkspaceApp() {
     setIsGeneratingReport(true);
     setReportError(null);
     try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       const res = await fetch('/api/ai/auto-report', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({
           project,
           tasks,
