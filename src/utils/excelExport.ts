@@ -37,6 +37,7 @@ export function exportProjectToExcel(
       'Phụ trách': t.assignee,
       Sprint: t.sprint,
       'Trạng thái Agile': t.agileStatus,
+      Priority: t.priority || 'P2',
       'Story Points': t.storyPoints,
       'Google Sheet URL': t.googleSheetUrl || '',
       'Tên Google Sheet': t.googleSheetLabel || '',
@@ -69,6 +70,7 @@ export function exportProjectToExcel(
     { wch: 18 },
     { wch: 22 },
     { wch: 24 },
+    { wch: 12 },
   ];
   XLSX.utils.book_append_sheet(wb, wsTimeline, 'Timeline_WBS');
 
