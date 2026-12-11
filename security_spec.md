@@ -21,3 +21,11 @@
 10. **Value Poisoning (Out-of-Range Progress)**: Updating task `progress: 999` or `progress: "100%"` (wrong type/bounds).
 11. **Array Overflow**: Creating a task with `predecessorIds` containing 15 IDs (`> 10` limit) or non-string element `[123]`.
 12. **Client Timestamp Forgery**: Creating a project with `createdAt: Timestamp.fromMillis(0)` instead of `serverTimestamp()`.
+
+
+## 3. Additional task and AI API controls
+13. **Task priority validation**: optional legacy-compatible `priority` accepts only `P0`, `P1`, `P2`, or `P3`; any other value is rejected. New clients default missing values to `P2`.
+14. **Authenticated AI endpoints**: risk prediction and report generation require a valid Firebase ID token, verified by Firebase Identity Toolkit; unverified accounts are denied.
+15. **AI request abuse controls**: reject oversized request bodies and cap each authenticated UID to six AI requests per minute per warm function instance. This in-memory limiter is a guardrail, not a distributed quota.
+16. **Server-side AI credentials**: `GEMINI_API_KEY` is read only from server environment variables and is never returned to the browser.
+17. **Large workspace handling**: task and risk reads paginate; task writes and workspace cleanup use bounded Firestore batches rather than silently truncating at a fixed page.
