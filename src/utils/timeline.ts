@@ -1,5 +1,6 @@
 export type PhaseColor = 'cyan' | 'emerald' | 'slate' | 'orange' | 'indigo';
 export type AgileStatus = 'backlog' | 'in_progress' | 'cp_review' | 'delayed' | 'done';
+export type TaskPriority = 'P0' | 'P1' | 'P2' | 'P3';
 
 export interface ProjectConfig {
   id: string;
@@ -36,6 +37,7 @@ export interface TimelineTask {
   assignee: string;
   sprint: string;
   agileStatus: AgileStatus;
+  priority?: TaskPriority;
   storyPoints: number;
   predecessorIds: string[];
   googleTaskId?: string;
@@ -71,6 +73,8 @@ export interface CheckpointAlert {
   daysUntilCp: number;
   urgency: 'overdue' | 'critical' | 'warning' | 'upcoming';
   needsCheck: boolean;
+  riskScore?: number;
+  riskReason?: string;
 }
 
 export interface TimelineMetrics {
@@ -258,28 +262,63 @@ export function getCheckpointAlerts(
   const alerts: CheckpointAlert[] = [];
 
   for (const task of tasks) {
-    if (task.isPhase) continue;
+    if (task.isPhase || task.agileStatus === 'done' || task.progress >= 100) continue;
+
     const cpDate = task.checkpointDate || (task.isCheckpoint ? task.plannedFinish : '');
-    if (!cpDate) continue;
-    if (task.checkpointChecked && task.progress >= 100) continue;
+    const finishDays = diffDays(referenceDateIso, task.plannedFinish);
+    const cpDays = cpDate ? diffDays(referenceDateIso, cpDate) : Number.POSITIVE_INFINITY;
 
-    const daysUntilCp = diffDays(referenceDateIso, cpDate);
-    if (daysUntilCp > alertWindowDays) continue;
+    // Estimate schedule health using elapsed-vs-planned progress. This is a
+    // transparent heuristic, not an AI prediction or a guaranteed finish date.
+    const totalDuration = Math.max(1, diffDays(task.plannedStart, task.plannedFinish));
+    const elapsed = Math.max(0, Math.min(totalDuration, diffDays(task.plannedStart, referenceDateIso)));
+    const expectedProgress = Math.round((elapsed / totalDuration) * 100);
+    const progressGap = expectedProgress - Math.max(0, Math.min(100, task.progress));
+    const remainingDays = Math.max(0, finishDays);
+    const remainingProgress = 100 - Math.max(0, Math.min(100, task.progress));
+    const requiredDailyPace = remainingDays > 0 ? remainingProgress / remainingDays : remainingProgress;
+    const plannedDailyPace = 100 / totalDuration;
+    const paceRatio = requiredDailyPace / Math.max(1, plannedDailyPace);
+    const overdue = finishDays < 0;
+    const atRisk = !task.checkpointChecked && (
+      overdue ||
+      (finishDays <= alertWindowDays && progressGap >= 15) ||
+      (finishDays <= Math.max(3, alertWindowDays * 2) && progressGap >= 25) ||
+      (finishDays >= 0 && paceRatio >= 1.5 && progressGap >= 10)
+    );
 
+    const hasCheckpoint = Boolean(cpDate) && !task.checkpointChecked;
+    if (!hasCheckpoint && !atRisk) continue;
+    const daysUntil = cpDate ? cpDays : finishDays;
+    if (daysUntil > alertWindowDays && !atRisk) continue;
+
+    const riskScore = Math.max(0, Math.min(100, Math.round(
+      (overdue ? 55 : 0) + Math.max(0, progressGap) * 1.2 + Math.max(0, paceRatio - 1) * 18
+    )));
     let urgency: CheckpointAlert['urgency'] = 'upcoming';
-    if (daysUntilCp < 0) urgency = 'overdue';
-    else if (daysUntilCp <= 2) urgency = 'critical';
-    else if (daysUntilCp <= Math.max(3, Math.ceil(alertWindowDays * 0.7))) urgency = 'warning';
+    if (overdue) urgency = 'overdue';
+    else if (daysUntil <= 2 || riskScore >= 65) urgency = 'critical';
+    else if (daysUntil <= Math.max(3, Math.ceil(alertWindowDays * 0.7)) || atRisk) urgency = 'warning';
+
+    const reasons: string[] = [];
+    if (overdue) reasons.push('Đã quá hạn hoàn thành');
+    if (progressGap >= 15) reasons.push(`Tiến độ thấp hơn kế hoạch khoảng ${progressGap} điểm %`);
+    if (paceRatio >= 1.5 && finishDays >= 0) reasons.push('Tốc độ cần đạt cao hơn đáng kể so với kế hoạch');
+    if (hasCheckpoint && cpDays <= alertWindowDays) reasons.push(cpDays < 0 ? 'Checkpoint đã quá hạn' : `Checkpoint còn ${cpDays} ngày`);
 
     alerts.push({
       task,
-      daysUntilCp,
+      daysUntilCp: daysUntil,
       urgency,
-      needsCheck: !task.checkpointChecked,
+      needsCheck: hasCheckpoint || atRisk,
+      riskScore,
+      riskReason: reasons.join(' · ') || 'Checkpoint sắp đến hạn',
     });
   }
 
-  return alerts.sort((a, b) => a.daysUntilCp - b.daysUntilCp);
+  return alerts.sort((a, b) =>
+    (b.riskScore || 0) - (a.riskScore || 0) || a.daysUntilCp - b.daysUntilCp
+  );
 }
 
 export function computeTimelineMetrics(
