@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BarChart3,
@@ -12,13 +12,13 @@ import {
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageProvider, Localized, translateText, useLanguage } from './utils/i18n';
-import { GanttWorkspace } from './components/GanttWorkspace';
-import { DashboardView } from './components/DashboardView';
-import { CheckpointCalendarView } from './components/CheckpointCalendarView';
-import { ReportsAndSheetsView } from './components/ReportsAndSheetsView';
-import { TaskModalDrawer } from './components/TaskModalDrawer';
-import { CheckpointAlertModal } from './components/CheckpointAlertModal';
-import { WelcomeScreen } from './components/WelcomeScreen';
+const GanttWorkspace = lazy(() => import('./components/GanttWorkspace').then((m) => ({ default: m.GanttWorkspace })));
+const DashboardView = lazy(() => import('./components/DashboardView').then((m) => ({ default: m.DashboardView })));
+const CheckpointCalendarView = lazy(() => import('./components/CheckpointCalendarView').then((m) => ({ default: m.CheckpointCalendarView })));
+const ReportsAndSheetsView = lazy(() => import('./components/ReportsAndSheetsView').then((m) => ({ default: m.ReportsAndSheetsView })));
+const TaskModalDrawer = lazy(() => import('./components/TaskModalDrawer').then((m) => ({ default: m.TaskModalDrawer })));
+const CheckpointAlertModal = lazy(() => import('./components/CheckpointAlertModal').then((m) => ({ default: m.CheckpointAlertModal })));
+const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 import {
   ConfirmActionModal,
   type ConfirmActionConfig,
@@ -1762,7 +1762,13 @@ export default function App() {
   return (
     <ErrorBoundary>
       <LanguageProvider>
-        <WorkspaceApp />
+        <Suspense fallback={
+          <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-500" role="status" aria-live="polite">
+            Đang tải chức năng...
+          </div>
+        }>
+          <WorkspaceApp />
+        </Suspense>
       </LanguageProvider>
     </ErrorBoundary>
   );
