@@ -78,6 +78,7 @@ interface GanttWorkspaceProps {
   onSelectTask: (task: TimelineTask) => void;
   onQuickProgressChange: (taskId: string, progress: number) => void;
   onChangeTaskStatus: (taskId: string, status: AgileStatus) => void;
+  onReorderTasks: (sourceId: string, targetId: string) => void;
   onToggleCheckpointChecked: (taskId: string) => void;
   onAttachTaskSheet: (taskId: string, url: string, label?: string) => void;
   onAddTask: (isPhase: boolean, parentPhaseId?: string) => void;
@@ -119,6 +120,7 @@ export function GanttWorkspace({
   onSelectTask,
   onQuickProgressChange,
   onChangeTaskStatus,
+  onReorderTasks,
   onToggleCheckpointChecked,
   onAttachTaskSheet,
   onAddTask,
@@ -139,6 +141,7 @@ export function GanttWorkspace({
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('both');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [dayWidth, setDayWidth] = useState<number>(30);
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
 
   const [editingSheetTaskId, setEditingSheetTaskId] = useState<string | null>(null);
   const [sheetUrlDraft, setSheetUrlDraft] = useState<string>('');
@@ -1060,8 +1063,29 @@ export function GanttWorkspace({
                           <div
                             key={task.id}
                             data-testid="wbs-row"
+                            draggable
+                            onDragStart={(event) => {
+                              setDraggedTaskId(task.id);
+                              event.dataTransfer.effectAllowed = 'move';
+                              event.dataTransfer.setData('text/plain', task.id);
+                            }}
+                            onDragOver={(event) => {
+                              if (draggedTaskId) {
+                                event.preventDefault();
+                                event.dataTransfer.dropEffect = 'move';
+                              }
+                            }}
+                            onDrop={(event) => {
+                              event.preventDefault();
+                              const sourceId = event.dataTransfer.getData('text/plain') || draggedTaskId;
+                              if (sourceId) onReorderTasks(sourceId, task.id);
+                              setDraggedTaskId(null);
+                            }}
+                            onDragEnd={() => setDraggedTaskId(null)}
                             style={{ height: ROW_HEIGHT }}
-                            className={`grid grid-cols-[minmax(200px,1fr)_64px_92px] items-center border-b border-slate-100 dark:border-slate-800 text-xs transition-colors ${
+                            className={`grid grid-cols-[minmax(200px,1fr)_64px_92px] items-center border-b border-slate-100 dark:border-slate-800 text-xs transition-colors cursor-grab active:cursor-grabbing ${
+                              draggedTaskId === task.id ? 'opacity-40' : ''
+                            } ${
                               task.isPhase
                                 ? 'bg-slate-50/90 dark:bg-slate-800/50 font-semibold text-slate-900 dark:text-slate-100'
                                 : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200'
@@ -1185,12 +1209,19 @@ export function GanttWorkspace({
                             </div>
 
                             <div className="px-1 h-full flex items-center justify-center">
-                              <span
-                                title={`Status: ${rowStatus.label}`}
-                                className={`inline-flex max-w-full items-center justify-center rounded-md border px-1.5 py-1 text-[9px] sm:text-[10px] leading-none font-semibold whitespace-nowrap ${rowStatus.className}`}
+                              <select
+                                aria-label={`Chỉnh sửa Status: ${task.title}`}
+                                title="Chỉnh sửa trạng thái"
+                                value={task.agileStatus}
+                                onChange={(event) => onChangeTaskStatus(task.id, event.target.value as AgileStatus)}
+                                className={`w-full max-w-full rounded-md border px-1 py-1 text-[9px] sm:text-[10px] leading-none font-semibold bg-white dark:bg-slate-900 ${rowStatus.className}`}
                               >
-                                {rowStatus.label}
-                              </span>
+                                <option value="backlog">Open</option>
+                                <option value="in_progress">On-going</option>
+                                <option value="cp_review">CP Review</option>
+                                <option value="delayed">Monitoring</option>
+                                <option value="done">Completed</option>
+                              </select>
                             </div>
                           </div>
                         );
