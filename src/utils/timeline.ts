@@ -262,9 +262,11 @@ export function getCheckpointAlerts(
   const alerts: CheckpointAlert[] = [];
 
   for (const task of tasks) {
-    if (task.isPhase || task.agileStatus === 'done' || task.progress >= 100) continue;
+    if (task.isPhase) continue;
 
     const cpDate = task.checkpointDate || (task.isCheckpoint ? task.plannedFinish : '');
+    const isCompleted = task.agileStatus === 'done' || task.progress >= 100;
+    if (isCompleted && (!cpDate || task.checkpointChecked)) continue;
     const finishDays = diffDays(referenceDateIso, task.plannedFinish);
     const cpDays = cpDate ? diffDays(referenceDateIso, cpDate) : Number.POSITIVE_INFINITY;
 
@@ -280,7 +282,7 @@ export function getCheckpointAlerts(
     const plannedDailyPace = 100 / totalDuration;
     const paceRatio = requiredDailyPace / Math.max(1, plannedDailyPace);
     const overdue = finishDays < 0;
-    const atRisk = !task.checkpointChecked && (
+    const atRisk = !isCompleted && (
       overdue ||
       (finishDays <= alertWindowDays && progressGap >= 15) ||
       (finishDays <= Math.max(3, alertWindowDays * 2) && progressGap >= 25) ||
