@@ -4,13 +4,11 @@ import { Localized, useLanguage } from '../utils/i18n';
 interface WelcomeScreenProps {
   loading: boolean;
   onGoogleLogin: () => void;
-  onContinueOffline: () => void;
 }
 
 export function WelcomeScreen({
   loading,
   onGoogleLogin,
-  onContinueOffline,
 }: WelcomeScreenProps) {
   const { language, setLanguage } = useLanguage();
   const [imgError, setImgError] = useState(false);
@@ -146,14 +144,6 @@ export function WelcomeScreen({
           Kết nối tiến độ · Đồng hành chất lượng · Bứt phá mục tiêu
         </p>
 
-        {/* Subtle Local Workspace Fallback */}
-        <button
-          type="button"
-          onClick={onContinueOffline}
-          className="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 underline underline-offset-4 transition-colors"
-        >
-          Vào không gian làm việc cục bộ (chưa đồng bộ Google)
-        </button>
       </div>
     </div>
     </Localized>
