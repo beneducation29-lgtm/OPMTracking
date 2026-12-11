@@ -94,15 +94,20 @@ export async function predictRiskAssessments(body: any) {
     const prefix = `t${index}`;
     const miss = result.answers?.[`${prefix}_miss`];
     const severity = result.answers?.[`${prefix}_severity`];
-    const action = String(result.answers?.[`${prefix}_action`]?.choice || 'monitor_checkpoint');
-    const severityScore = clamp(severity?.score, 0, 3, 1);
+    const actionAnswer = result.answers?.[`${prefix}_action`];
+    const action = actionAnswer?.type === 'choice' ? String(actionAnswer.choice) : 'monitor_checkpoint';
+    const severityScore = clamp(severity?.type === 'score' ? severity.score : undefined, 0, 3, 1);
+    const missProbability = clamp(miss?.type === 'noul' ? miss.noul : undefined, 0, 1, 0.5);
+    const confidenceValue = miss?.type === 'noul'
+      ? miss.confidence
+      : severity?.type === 'score' ? severity.confidence : undefined;
     return {
       taskId: task.id,
-      missProbability: clamp(miss?.noul, 0, 1, 0.5),
+      missProbability,
       severityScore,
       severityLabel: severityLabels[Math.round(severityScore)],
       recommendedAction: actions.includes(action) ? action : 'monitor_checkpoint',
-      confidence: clamp(miss?.confidence ?? severity?.confidence, 0, 1, 0.5),
+      confidence: clamp(confidenceValue, 0, 1, 0.5),
       evaluatedAt,
     };
   });
