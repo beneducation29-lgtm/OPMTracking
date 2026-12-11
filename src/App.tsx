@@ -468,7 +468,7 @@ function WorkspaceApp() {
     if (!enteredWorkspace || !notificationsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
     const ownerKey = user?.uid || 'offline';
     for (const alert of cpAlerts) {
-      if (!alert.riskReason || !alert.needsCheck) continue;
+      if (!alert.riskReason || !alert.needsCheck || (alert.riskScore || 0) < 25) continue;
       const dedupeKey = `opm_schedule_risk_${ownerKey}_${alert.task.id}_${referenceDateIso}`;
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications remain available without storage. */ }
       const notice = new Notification(
