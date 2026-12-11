@@ -86,6 +86,7 @@ service cloud.firestore {
         data.assignee is string && data.assignee.size() <= 80 &&
         data.sprint is string && data.sprint.size() <= 40 &&
         data.agileStatus in ['backlog', 'in_progress', 'cp_review', 'delayed', 'done'] &&
+        (!('priority' in data) || data.priority in ['P0', 'P1', 'P2', 'P3']) &&
         data.storyPoints is number && data.storyPoints >= 0 && data.storyPoints <= 100 &&
         isValidPredecessors(data.predecessorIds) &&
         (!('googleTaskId' in data) || (data.googleTaskId is string && data.googleTaskId.size() <= 160)) &&
@@ -150,8 +151,8 @@ service cloud.firestore {
           isValidId(projectId) &&
           isValidId(taskId) &&
           incoming().id == taskId &&
-          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'wbs', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'orderIndex', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['id', 'projectId', 'ownerId', 'wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasAll(['id', 'projectId', 'ownerId', 'wbs', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'priority', 'storyPoints', 'predecessorIds', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'projectId', 'ownerId', 'wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'priority', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           isValidTask(incoming(), projectId) &&
@@ -165,7 +166,7 @@ service cloud.firestore {
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'updatedAt']) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['wbs', 'taskCode', 'department', 'title', 'phaseColor', 'parentId', 'isPhase', 'isCheckpoint', 'checkpointDate', 'checkpointChecked', 'cpLabel', 'actionHistory', 'plannedStart', 'plannedFinish', 'progress', 'assignee', 'sprint', 'agileStatus', 'priority', 'storyPoints', 'predecessorIds', 'googleTaskId', 'googleCalendarEventId', 'googleSheetUrl', 'googleSheetLabel', 'orderIndex', 'updatedAt']) &&
           isProjectOwner(projectId);
         allow delete: if isValidId(projectId) && isValidId(taskId) && isProjectOwner(projectId);
       }
