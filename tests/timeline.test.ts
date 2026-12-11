@@ -98,3 +98,10 @@ test('priority is included in CSV exports', () => {
   assert.match(csv, /Priority/);
   assert.match(csv, /P1/);
 });
+
+test('CSV export neutralizes spreadsheet formula payloads', () => {
+  for (const title of ['=1+1', '+SUM(A1:A2)', '-1+2', '@SUM(A1:A2)']) {
+    const csv = tasksToCsvString([makeTask({ title })]);
+    assert.ok(csv.includes(`'${title}`), `expected formula marker for ${title}`);
+  }
+});
