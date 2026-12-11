@@ -31,6 +31,7 @@ import type {
   AgileStatus,
   CheckpointAlert,
   RiskAssessment,
+  TaskPriority,
   TimelineTask,
 } from '../utils/timeline';
 import {
@@ -80,6 +81,7 @@ interface GanttWorkspaceProps {
   onSelectTask: (task: TimelineTask) => void;
   onQuickProgressChange: (taskId: string, progress: number) => void;
   onChangeTaskStatus: (taskId: string, status: AgileStatus) => void;
+  onChangeTaskPriority: (taskId: string, priority: TaskPriority) => void;
   onReorderTasks: (sourceId: string, targetId: string) => void;
   onToggleCheckpointChecked: (taskId: string) => void;
   onAttachTaskSheet: (taskId: string, url: string, label?: string) => void;
@@ -122,6 +124,7 @@ export function GanttWorkspace({
   onSelectTask,
   onQuickProgressChange,
   onChangeTaskStatus,
+  onChangeTaskPriority,
   onReorderTasks,
   onToggleCheckpointChecked,
   onAttachTaskSheet,
@@ -918,17 +921,13 @@ export function GanttWorkspace({
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className="font-semibold whitespace-nowrap">
-              Cảnh báo Checkpoint ({urgentAlerts.length}):
+              Smart Checkpoint ({urgentAlerts.length}):
             </span>
             <span className="truncate text-amber-900 dark:text-amber-300">
               {urgentAlerts
                 .slice(0, 3)
                 .map((a) =>
-                  a.daysUntilCp < 0
-                    ? `${a.task.title} (trễ ${Math.abs(a.daysUntilCp)} ngày)`
-                    : a.daysUntilCp === 0
-                      ? `${a.task.title} (hôm nay)`
-                      : `${a.task.title} (còn ${a.daysUntilCp} ngày)`
+                  `${a.task.title} · ${a.riskReason || (a.daysUntilCp < 0 ? `trễ ${Math.abs(a.daysUntilCp)} ngày` : a.daysUntilCp === 0 ? 'đến hạn hôm nay' : `còn ${a.daysUntilCp} ngày`)}`
                 )
                 .join(' · ')}
             </span>
@@ -943,11 +942,20 @@ export function GanttWorkspace({
             </button>
             <button
               type="button"
-              onClick={() => onToggleCheckpointChecked(urgentAlerts[0].task.id)}
-              className="px-2.5 py-1 text-xs font-medium bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 whitespace-nowrap"
+              onClick={() => onSelectTask(urgentAlerts[0].task)}
+              className="px-2.5 py-1 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
             >
-              Đã check &ldquo;{urgentAlerts[0].task.taskCode || urgentAlerts[0].task.wbs}&rdquo;
+              Xem hạng mục rủi ro cao
             </button>
+            {Boolean(urgentAlerts[0].task.checkpointDate || urgentAlerts[0].task.isCheckpoint) && !urgentAlerts[0].task.checkpointChecked && (
+              <button
+                type="button"
+                onClick={() => onToggleCheckpointChecked(urgentAlerts[0].task.id)}
+                className="px-2.5 py-1 text-xs font-medium bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 whitespace-nowrap"
+              >
+                Đã check CP
+              </button>
+            )}
             <button
               type="button"
               onClick={onJumpToCalendar}
@@ -1147,6 +1155,20 @@ export function GanttWorkspace({
                                 ) : (
                                   <div className="leading-tight">
                                     <div className="flex items-center gap-1.5 truncate">
+                                      <select
+                                        aria-label={`Mức ưu tiên ${task.title}`}
+                                        title="Mức ưu tiên P0–P3"
+                                        value={task.priority || 'P2'}
+                                        onChange={(event) => onChangeTaskPriority(task.id, event.target.value as TaskPriority)}
+                                        onClick={(event) => event.stopPropagation()}
+                                        onMouseDown={(event) => event.stopPropagation()}
+                                        className={`shrink-0 rounded border px-1 py-0.5 text-[9px] font-bold bg-white dark:bg-slate-900 ${task.priority === 'P0' ? 'border-red-300 text-red-700 dark:text-red-300' : task.priority === 'P1' ? 'border-orange-300 text-orange-700 dark:text-orange-300' : task.priority === 'P3' ? 'border-slate-300 text-slate-600 dark:text-slate-300' : 'border-blue-200 text-blue-700 dark:text-blue-300'}`}
+                                      >
+                                        <option value="P0">P0</option>
+                                        <option value="P1">P1</option>
+                                        <option value="P2">P2</option>
+                                        <option value="P3">P3</option>
+                                      </select>
                                       {task.taskCode && (
                                         <span className="font-mono-tabular text-[10px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
                                           {task.taskCode}
