@@ -783,6 +783,46 @@ function WorkspaceApp() {
     }
   };
 
+  const handleReorderTasks = async (sourceId: string, targetId: string) => {
+    if (!user || sourceId === targetId) return;
+    const sourceIndex = tasks.findIndex((task) => task.id === sourceId);
+    const targetIndex = tasks.findIndex((task) => task.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+
+    let reordered = [...tasks];
+    const source = reordered[sourceIndex];
+    if (source.isPhase) {
+      const block = [source, ...reordered.filter((task) => task.parentId === source.id)];
+      reordered = reordered.filter((task) => task.id !== source.id && task.parentId !== source.id);
+      const nextTargetIndex = reordered.findIndex((task) => task.id === targetId);
+      if (nextTargetIndex < 0) return;
+      const target = reordered[nextTargetIndex];
+      const targetPhaseId = target.isPhase ? target.id : target.parentId;
+      const insertion = targetPhaseId
+        ? reordered.findIndex((task) => task.id === targetPhaseId)
+        : nextTargetIndex;
+      reordered.splice(Math.max(0, insertion), 0, ...block);
+    } else {
+      reordered.splice(sourceIndex, 1);
+      const nextTargetIndex = reordered.findIndex((task) => task.id === targetId);
+      if (nextTargetIndex < 0) return;
+      const target = reordered[nextTargetIndex];
+      const parentId = target.isPhase ? target.id : target.parentId;
+      reordered.splice(nextTargetIndex + 1, 0, { ...source, parentId: parentId || '' });
+    }
+
+    const indexed = reordered.map((task, index) => ({ ...task, orderIndex: index }));
+    const normalized = computeParentPhaseRollups(generateWbsNumbers(indexed));
+    setTasks(normalized);
+    try {
+      await saveProjectAndTasksToFirestore(user.uid, project, normalized, false);
+      showToast('Đã cập nhật thứ tự ưu tiên tracking.');
+    } catch (error) {
+      console.error('Không thể lưu thứ tự tracking:', error);
+      showToast('Không thể lưu thứ tự mới. Vui lòng thử lại.');
+    }
+  };
+
   const handleAttachTaskSheet = async (taskId: string, rawUrl: string, rawLabel?: string) => {
     const check = normalizeGoogleSheetUrl(rawUrl);
     if (!check.valid) {
@@ -1466,6 +1506,7 @@ function WorkspaceApp() {
               }}
               onQuickProgressChange={(id, p) => void handleQuickProgressChange(id, p)}
               onChangeTaskStatus={(id, status) => void handleMoveAgileStatus(id, status)}
+              onReorderTasks={(sourceId, targetId) => void handleReorderTasks(sourceId, targetId)}
               onToggleCheckpointChecked={(id) => void handleToggleCheckpointChecked(id)}
               onAttachTaskSheet={(id, url, label) => void handleAttachTaskSheet(id, url, label)}
               onAddTask={handleOpenAddTask}
