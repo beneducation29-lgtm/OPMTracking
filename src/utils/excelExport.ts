@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import type {
   ProjectConfig,
   RealProjectReport,
@@ -17,7 +16,8 @@ export function exportProjectToExcel(
   latestReportSummary?: string,
   realReportOverride?: RealProjectReport,
   calendarEventsCount = 0
-): void {
+): Promise<void> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const realReport = realReportOverride ?? computeRealProjectReport(tasks, referenceDateIso);
 
