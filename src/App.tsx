@@ -142,22 +142,8 @@ function loadLocalFallbackState(): {
   risks: Record<string, RiskAssessment>;
   reports: AutoReport[];
 } {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.project && Array.isArray(parsed?.tasks)) {
-        return {
-          project: parsed.project,
-          tasks: computeParentPhaseRollups(parsed.tasks),
-          risks: parsed.risks || {},
-          reports: parsed.reports || [],
-        };
-      }
-    }
-  } catch {
-    // Ignore corrupt local state and fall back to clean empty project
-  }
+  // Workspace content is private account data. Never hydrate it from browser
+  // storage before Firebase Authentication has confirmed the current user.
   const empty = createEmptyProject();
   return { ...empty, risks: {}, reports: [] };
 }
@@ -247,9 +233,8 @@ function WorkspaceApp() {
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadInitialTheme());
   const [ganttPhaseFilter, setGanttPhaseFilter] = useState<string>('ALL');
-  const [enteredWorkspace, setEnteredWorkspace] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.location.search.includes('autostart=1')
-  );
+  const [enteredWorkspace, setEnteredWorkspace] = useState<boolean>(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
   const [showCpAlertModal, setShowCpAlertModal] = useState(false);
   const [acknowledgedCpSig, setAcknowledgedCpSig] = useState<string>(() => loadAcknowledgedCpSig());
 
@@ -346,6 +331,7 @@ function WorkspaceApp() {
 
     const unsub = subscribeAuth(async (firebaseUser, token) => {
       const revision = ++authRevision;
+      setIsAuthReady(true);
       setUser(firebaseUser);
       setAccessToken(token);
 
@@ -1301,14 +1287,23 @@ function WorkspaceApp() {
 
   const urgentCpCount = cpAlerts.filter((a) => a.needsCheck).length;
 
-  if (!enteredWorkspace) {
+  if (!isAuthReady || (user && isHydratingAccount)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 text-sm shadow-sm" role="status" aria-live="polite">
+          Đang xác thực tài khoản và kiểm tra quyền truy cập workspace...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !enteredWorkspace) {
     return (
       <Localized>
       <>
         <WelcomeScreen
           loading={isLoggingIn}
           onGoogleLogin={() => void handleGoogleLogin()}
-          onContinueOffline={() => setEnteredWorkspace(true)}
         />
         {toastMessage && (
           <div
