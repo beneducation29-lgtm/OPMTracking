@@ -7,7 +7,7 @@ import type {
 } from './timeline';
 import { computeRealProjectReport, getCheckpointAlerts } from './timeline';
 
-export function exportProjectToExcel(
+export async function exportProjectToExcel(
   project: ProjectConfig,
   tasks: TimelineTask[],
   risks: Record<string, RiskAssessment>,
