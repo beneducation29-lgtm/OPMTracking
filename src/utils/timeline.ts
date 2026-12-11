@@ -909,10 +909,12 @@ export const STATUS_LABELS_VI: Record<AgileStatus, string> = {
 };
 
 function escapeCsvCell(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+  // Prevent spreadsheet formula injection when a CSV is opened in Excel/Sheets.
+  const safeValue = /^[\\t\\r\\n ]*[=+@-]/.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(safeValue)) {
+    return `"${safeValue.replace(/"/g, '""')}"`;
   }
-  return value;
+  return safeValue;
 }
 
 export function tasksToCsvString(tasks: TimelineTask[]): string {
