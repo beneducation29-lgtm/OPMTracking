@@ -506,12 +506,20 @@ export async function clearProjectWorkspaceData(uid: string, projectId: string):
     throw new Error('Không tìm thấy workspace thuộc tài khoản Google hiện tại.');
   }
   for (const childCollection of ['tasks', 'riskAssessments', 'reports']) {
-    const snapshot = await getDocs(collection(db, 'projects', projectId, childCollection));
-    for (let offset = 0; offset < snapshot.docs.length; offset += 450) {
+    const childRef = collection(db, 'projects', projectId, childCollection);
+    let cursor: QueryDocumentSnapshot | undefined;
+    let page;
+    do {
+      const pageQuery = cursor
+        ? query(childRef, startAfter(cursor), limit(450))
+        : query(childRef, limit(450));
+      page = await getDocs(pageQuery);
+      if (page.empty) break;
       const batch = writeBatch(db);
-      for (const item of snapshot.docs.slice(offset, offset + 450)) batch.delete(item.ref);
+      for (const item of page.docs) batch.delete(item.ref);
+      cursor = page.docs.length === 450 ? page.docs[page.docs.length - 1] : undefined;
       await batch.commit();
-    }
+    } while (cursor);
   }
   await setDoc(projectRef, {
     linkedSheetId: '',
