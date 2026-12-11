@@ -6,6 +6,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import type { User } from 'firebase/auth';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   collection,
   deleteDoc,
@@ -197,7 +198,7 @@ export async function loadProjectDetails(
   let reports: AutoReport[] = [];
 
   try {
-    let taskCursor: (typeof tasksPage.docs)[number] | undefined;
+    let taskCursor: QueryDocumentSnapshot | undefined;
     let tasksPage;
     do {
       const tasksQuery = taskCursor
@@ -337,7 +338,7 @@ export async function saveProjectAndTasksToFirestore(
   if (!isNewProject) {
     try {
       const taskCollection = collection(db, `projects/${project.id}/tasks`);
-      let cursor: (typeof existingPage.docs)[number] | undefined;
+      let cursor: QueryDocumentSnapshot | undefined;
       let existingPage;
       do {
         const existingQuery = cursor
@@ -401,6 +402,7 @@ export async function saveProjectAndTasksToFirestore(
     } else {
       payload.createdAt = serverTimestamp();
       batch.set(taskRef, payload);
+    }
     }
     try {
       await batch.commit();
