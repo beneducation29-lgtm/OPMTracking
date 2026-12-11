@@ -987,18 +987,23 @@ function WorkspaceApp() {
     }
   };
 
-  const handleDownloadExcel = () => {
-    exportProjectToExcel(
-      project,
-      tasks,
-      risks,
-      metrics,
-      referenceDateIso,
-      reports[0]?.executiveSummary,
-      realReport,
-      calendarEvents.length
-    );
-    showToast('Đã tải xuống file Excel (.xlsx) với số liệu thực tế.');
+  const handleDownloadExcel = async () => {
+    try {
+      await exportProjectToExcel(
+        project,
+        tasks,
+        risks,
+        metrics,
+        referenceDateIso,
+        reports[0]?.executiveSummary,
+        realReport,
+        calendarEvents.length
+      );
+      showToast('Đã tải xuống file Excel (.xlsx) với số liệu thực tế.');
+    } catch (error) {
+      console.error('Không thể xuất Excel:', error);
+      showToast('Không thể xuất Excel. Vui lòng thử lại.');
+    }
   };
 
   const handleExportCsv = () => {
