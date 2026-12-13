@@ -67,6 +67,7 @@ interface GanttWorkspaceProps {
   cpAlerts: CheckpointAlert[];
   referenceDateIso: string;
   alertWindowDays: number;
+  theme: 'light' | 'dark';
   phaseFilter: string;
   linkedSheetId?: string;
   linkedSheetName?: string;
@@ -108,6 +109,7 @@ export function GanttWorkspace({
   cpAlerts,
   referenceDateIso,
   alertWindowDays,
+  theme,
   phaseFilter,
   linkedSheetId,
   linkedSheetName,
