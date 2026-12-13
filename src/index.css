@@ -125,3 +125,45 @@ html.dark .gsi-material-button:hover {
 .opm-workspace-panel{max-width:1600px;margin:0 auto}
 @media(max-width:700px){.opm-editorial-hero{min-height:700px;background-position:61% center}.opm-editorial-inner{padding:46px 22px 22px}.opm-editorial-copy h1{font-size:clamp(54px,14vw,78px)}.opm-hero-description{max-width:95%}.opm-hero-stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px;margin-top:34px}.opm-hero-stats div{padding-top:12px}.opm-hero-foot{font-size:8px}.opm-content-intro{align-items:start;flex-direction:column}.opm-scroll-cue{display:none}}
 html{scroll-behavior:smooth}
+
+
+/* Editorial workspace sections: continuous scroll from project portfolio to execution detail. */
+.opm-editorial-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:10px 2px 18px;border-bottom:1px solid #deded9;margin:14px 0 4px}
+.opm-editorial-section-heading h2{margin:0;color:#151515;font-size:clamp(25px,3.2vw,39px);line-height:1.04;letter-spacing:-.055em;font-weight:850}
+.opm-editorial-section-heading p:not(.opm-section-kicker){margin:9px 0 0;color:#777770;font-size:12px;line-height:1.6}
+.opm-editorial-section-heading .opm-section-kicker{margin:0 0 10px;color:#73736d}
+.opm-section-index{font-size:9px;font-weight:850;letter-spacing:.16em;color:#8a8a83;white-space:nowrap;padding-bottom:4px}
+.opm-editorial-section-heading--timeline{margin-top:22px}
+.opm-editorial-text-link{display:inline-flex;align-items:center;gap:7px;padding:9px 0;color:#3d5f9f;font-size:11px;font-weight:750;white-space:nowrap}
+.opm-editorial-text-link:hover{text-decoration:underline}
+.opm-checkpoint-editorial{padding:18px 20px 20px;background:#efefeb;border:1px solid #e0e0da;border-radius:14px}
+.opm-checkpoint-editorial .opm-editorial-section-heading{margin:0 0 16px;padding-top:0}
+.opm-checkpoint-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.opm-checkpoint-card{min-width:0;padding:15px;background:#fff;border:1px solid #e1e1dc;border-left:3px solid #94a3b8;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.025)}
+.opm-checkpoint-card--overdue{border-left-color:#dc2626}
+.opm-checkpoint-card--critical{border-left-color:#d97706}
+.opm-checkpoint-card--warning{border-left-color:#c59a42}
+.opm-checkpoint-card--upcoming{border-left-color:#64748b}
+.opm-checkpoint-status{font-size:9px;font-weight:850;letter-spacing:.12em;color:#777}
+.opm-checkpoint-date{font-family:var(--font-mono);font-size:10px;color:#777}
+.opm-checkpoint-title{display:block;width:100%;margin-top:13px;text-align:left;color:#181818;font-size:14px;font-weight:800;line-height:1.35;letter-spacing:-.02em}
+.opm-checkpoint-title:hover{color:#315da8}
+.opm-checkpoint-meta{margin-top:6px;color:#777;font-size:10px;line-height:1.5}
+.opm-checkpoint-due{font-size:11px;font-weight:800;color:#444}
+.opm-checkpoint-card--overdue .opm-checkpoint-due{color:#b91c1c}
+.opm-checkpoint-card--critical .opm-checkpoint-due{color:#b45309}
+.opm-checkpoint-open{display:inline-flex;align-items:center;gap:5px;color:#315da8;font-size:10px;font-weight:800}
+.opm-checkpoint-reason{margin-top:10px;padding-top:9px;border-top:1px solid #eeeeea;color:#85857e;font-size:10px;line-height:1.55}
+.opm-checkpoint-empty{display:flex;align-items:center;gap:12px;padding:18px;background:#fff;border:1px solid #deded9;border-radius:9px;color:#333}
+.opm-checkpoint-empty strong{font-size:12px}
+.opm-checkpoint-empty p{margin-top:4px;color:#777;font-size:11px}
+@media(max-width:900px){.opm-checkpoint-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.opm-editorial-section-heading{align-items:flex-start;flex-direction:column;gap:8px}.opm-section-index{padding:0}.opm-checkpoint-editorial{padding:14px 12px}.opm-checkpoint-grid{grid-template-columns:1fr}.opm-checkpoint-editorial .opm-editorial-section-heading{gap:10px}}
+html.dark .opm-editorial-section-heading{border-color:#30343c}
+html.dark .opm-editorial-section-heading h2{color:#f4f4f2}
+html.dark .opm-editorial-section-heading p:not(.opm-section-kicker),html.dark .opm-section-index{color:#a0a09a}
+html.dark .opm-checkpoint-editorial{background:#15191f;border-color:#30343c}
+html.dark .opm-checkpoint-card,html.dark .opm-checkpoint-empty{background:#1d232b;border-color:#343c46}
+html.dark .opm-checkpoint-title,html.dark .opm-checkpoint-empty{color:#f1f5f9}
+html.dark .opm-checkpoint-meta,html.dark .opm-checkpoint-reason,html.dark .opm-checkpoint-empty p{color:#a1a1aa}
+html.dark .opm-checkpoint-reason{border-color:#343c46}
