@@ -1525,17 +1525,51 @@ export function GanttWorkspace({
             </div>
           )}
 
-          <section className="opm-checkpoint-editorial">
-            <div className="opm-editorial-section-heading">
-              <div>
-                <p className="opm-section-kicker">03 / CHECKPOINT CONTROL</p>
-                <h2>Checkpoint Watchlist</h2>
-                <p>Các mốc cần chuẩn bị, xác nhận hoặc xử lý rủi ro trước khi đến hạn.</p>
+          <section className="opm-checkpoint-editorial opm-milestone-control" aria-labelledby="milestone-control-title">
+            <div className="opm-milestone-heading">
+              <div className="min-w-0">
+                <p className="opm-section-kicker">03 / PROJECT GOVERNANCE</p>
+                <h2 id="milestone-control-title">Kiểm soát mọi cột mốc</h2>
+                <p>Theo dõi checkpoint trọng yếu, nhận diện điểm nghẽn và chuẩn bị hành động trước hạn.</p>
               </div>
-              <button type="button" onClick={onJumpToCalendar} className="opm-editorial-text-link">
-                Mở lịch checkpoint <CalendarClock className="w-3.5 h-3.5" />
+              <button type="button" onClick={onJumpToCalendar} className="opm-milestone-calendar-link">
+                <CalendarClock className="w-4 h-4" />
+                <span>Mở lịch checkpoint</span>
+                <ExternalLink className="w-3 h-3" />
               </button>
             </div>
+
+            <div className="opm-milestone-summary" aria-label="Checkpoint summary">
+              <div className="opm-milestone-summary-item opm-milestone-summary-item--overdue">
+                <span className="opm-milestone-summary-label"><ShieldAlert className="w-3.5 h-3.5" /> Quá hạn</span>
+                <strong>{cpAlerts.filter((a) => a.urgency === 'overdue').length}</strong>
+                <small>Cần escalation</small>
+              </div>
+              <div className="opm-milestone-summary-item opm-milestone-summary-item--critical">
+                <span className="opm-milestone-summary-label"><AlertCircle className="w-3.5 h-3.5" /> Ưu tiên cao</span>
+                <strong>{cpAlerts.filter((a) => a.urgency === 'critical').length}</strong>
+                <small>Chuẩn bị ngay</small>
+              </div>
+              <div className="opm-milestone-summary-item opm-milestone-summary-item--warning">
+                <span className="opm-milestone-summary-label"><CalendarClock className="w-3.5 h-3.5" /> Trong ngưỡng CP</span>
+                <strong>{cpAlerts.filter((a) => a.urgency === 'warning').length}</strong>
+                <small>Đang theo dõi</small>
+              </div>
+              <div className="opm-milestone-summary-item opm-milestone-summary-item--checked">
+                <span className="opm-milestone-summary-label"><CheckCircle2 className="w-3.5 h-3.5" /> Đã xác nhận</span>
+                <strong>{tasks.filter((t) => !t.isPhase && (t.isCheckpoint || Boolean(t.checkpointDate)) && t.checkpointChecked).length}</strong>
+                <small>Đã hoàn tất kiểm tra</small>
+              </div>
+            </div>
+
+            <div className="opm-milestone-list-heading">
+              <div>
+                <span className="opm-milestone-overline">LIVE CHECKPOINT WATCH</span>
+                <h3>Các mốc cần chú ý</h3>
+              </div>
+              <span className="opm-milestone-window">Cửa sổ cảnh báo · {alertWindowDays} ngày</span>
+            </div>
+
             {cpAlerts.length > 0 ? (
               <div className="opm-checkpoint-grid">
                 {cpAlerts.slice(0, 6).map((alert) => {
@@ -1544,11 +1578,12 @@ export function GanttWorkspace({
                   const tone = alert.urgency === 'overdue' ? 'overdue' : alert.urgency === 'critical' ? 'critical' : alert.urgency === 'warning' ? 'warning' : 'upcoming';
                   const dueLabel = alert.daysUntilCp < 0 ? `Trễ ${Math.abs(alert.daysUntilCp)} ngày` : alert.daysUntilCp === 0 ? 'Đến hạn hôm nay' : `Còn ${alert.daysUntilCp} ngày`;
                   const checkpointStage = alert.daysUntilCp < 0 ? 'OVERDUE' : alert.daysUntilCp === 0 ? 'T-0' : alert.daysUntilCp === 1 ? 'T-1' : alert.daysUntilCp <= 3 ? 'T-3' : alert.daysUntilCp <= 7 ? 'T-7' : alert.daysUntilCp <= 14 ? 'T-14' : alert.daysUntilCp <= 30 ? 'T-30' : 'UPCOMING';
-                  const recommendedAction = alert.urgency === 'overdue' ? 'Escalate ngay, chốt owner và kế hoạch phục hồi.' : alert.daysUntilCp <= 1 ? 'Xác nhận evidence, tiêu chí pass/fail và người phê duyệt.' : alert.daysUntilCp <= 3 ? 'Pre-review hồ sơ, blocker và nguồn lực.' : alert.daysUntilCp <= 7 ? 'Rà soát phụ thuộc và deliverable với owner.' : alert.daysUntilCp <= 14 ? 'Xác nhận scope, owner và lịch pre-check.' : 'T-30: khóa scope, owner, deliverable và kế hoạch chuẩn bị.';
+                  const statusLabel = alert.urgency === 'overdue' ? 'QUÁ HẠN' : alert.urgency === 'critical' ? 'ƯU TIÊN CAO' : alert.urgency === 'warning' ? 'CẦN CHUẨN BỊ' : 'SẮP TỚI';
+                  const recommendedAction = alert.urgency === 'overdue' ? 'Quá hạn: escalation ngay, xác nhận người phụ trách và kế hoạch phục hồi trong ngày.' : alert.daysUntilCp <= 1 ? 'T-1 / T-0: xác nhận evidence, tiêu chí pass/fail và người phê duyệt.' : alert.daysUntilCp <= 3 ? 'T-3: pre-review hồ sơ, blocker và nguồn lực.' : alert.daysUntilCp <= 7 ? 'T-7: rà soát phụ thuộc, nguồn lực và deliverable với người phụ trách.' : alert.daysUntilCp <= 14 ? 'T-14: xác nhận phạm vi, người phụ trách và lịch pre-check.' : 'T-30: khóa phạm vi, người phụ trách, deliverable và kế hoạch chuẩn bị.';
                   return (
                     <article key={alert.task.id} className={`opm-checkpoint-card opm-checkpoint-card--${tone}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="opm-checkpoint-status">{alert.urgency === 'overdue' ? 'QUÁ HẠN' : alert.urgency === 'critical' ? 'ƯU TIÊN CAO' : alert.urgency === 'warning' ? 'CẦN CHUẨN BỊ' : 'SẮP TỚI'} · {checkpointStage}</span>
+                      <div className="opm-milestone-card-topline">
+                        <span className={`opm-milestone-status opm-milestone-status--${tone}`}>{statusLabel} <i>·</i> {checkpointStage}</span>
                         <span className="opm-checkpoint-date">{formatShortDateVi(cpDate)}</span>
                       </div>
                       <button type="button" onClick={() => onSelectTask(alert.task)} className="opm-checkpoint-title">{alert.task.title}</button>
@@ -1558,7 +1593,7 @@ export function GanttWorkspace({
                         {typeof alert.riskScore === 'number' && <strong>Risk {alert.riskScore}/100</strong>}
                       </div>
                       <div className="opm-checkpoint-progress-track"><span style={{ width: (Math.max(0, Math.min(100, alert.task.progress))) + '%' }} /></div>
-                      <div className="flex items-center justify-between gap-3 mt-3">
+                      <div className="opm-milestone-card-footer">
                         <span className="opm-checkpoint-due">{dueLabel}</span>
                         <button type="button" onClick={() => onSelectTask(alert.task)} className="opm-checkpoint-open">Chi tiết <span>↗</span></button>
                       </div>
