@@ -1413,6 +1413,8 @@ function WorkspaceApp() {
         <WelcomeScreen
           loading={isLoggingIn}
           onGoogleLogin={() => void handleGoogleLogin()}
+          theme={theme}
+          onToggleTheme={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}
         />
         {toastMessage && (
           <div
