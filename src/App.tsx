@@ -429,7 +429,7 @@ function WorkspaceApp() {
     () =>
       cpAlerts
         .filter((a) => a.needsCheck)
-        .map((a) => `${a.task.id}:${a.task.checkpointDate || a.task.plannedFinish}:${a.urgency}:${a.riskScore || 0}:${a.task.progress}:${a.task.checkpointChecked ? 'checked' : 'open'}`)
+        .map((a) => `${a.task.id}:${a.task.checkpointDate || a.task.plannedFinish}:${a.urgency}:${a.daysUntilCp < 0 ? 'overdue' : [0, 1, 2, 3, 7, 14, 30].includes(a.daysUntilCp) ? `T${a.daysUntilCp}` : 'window'}:${a.riskScore || 0}:${a.task.progress}:${a.task.checkpointChecked ? 'checked' : 'open'}`)
         .sort()
         .join('|'),
     [cpAlerts]
