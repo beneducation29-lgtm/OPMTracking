@@ -294,6 +294,7 @@ export function getCheckpointAlerts(
     const hasCheckpoint = Boolean(cpDate) && !task.checkpointChecked;
     const checkpointOverdue = hasCheckpoint && cpDays < 0;
     const finishOverdue = !isCompleted && finishDays < 0;
+    const overdue = checkpointOverdue || (!hasCheckpoint && finishOverdue);
     const atRisk = !isCompleted && (
       finishOverdue ||
       (finishDays <= alertWindowDays && progressGap >= 15) ||
@@ -313,7 +314,7 @@ export function getCheckpointAlerts(
       Math.max(0, paceRatio - 1) * 18
     )));
     let urgency: CheckpointAlert['urgency'] = 'upcoming';
-    if (checkpointOverdue) urgency = 'overdue';
+    if (overdue) urgency = 'overdue';
     else if (finishOverdue || daysUntil <= 2 || riskScore >= 65) urgency = 'critical';
     else if (daysUntil <= Math.max(3, Math.ceil(alertWindowDays * 0.7)) || atRisk) urgency = 'warning';
 
