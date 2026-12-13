@@ -192,3 +192,72 @@ html.dark .opm-checkpoint-progress-meta strong{color:#e5e7eb}
 html.dark .opm-checkpoint-progress-track{background:#343c46}
 html.dark .opm-checkpoint-progress-track span{background:#8aa6d6}
 html.dark .opm-checkpoint-action{background:#252d38;color:#dbe5f4}
+
+
+/* Milestone control — editorial dashboard in both synchronized themes. */
+.opm-milestone-control{position:relative;isolation:isolate;overflow:hidden;padding:clamp(18px,2.5vw,30px);border-radius:18px;background:linear-gradient(145deg,#f0f0eb 0%,#f8f8f5 48%,#e9edf2 100%);border:1px solid #dfe2e3;box-shadow:0 18px 50px rgba(23,32,44,.055)}
+.opm-milestone-control:before{content:"";position:absolute;z-index:-1;width:330px;height:330px;right:-130px;top:-180px;border-radius:50%;background:radial-gradient(circle,rgba(102,128,166,.16),transparent 68%)}
+.opm-milestone-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;padding-bottom:20px;border-bottom:1px solid #d8dcdf}
+.opm-milestone-heading .opm-section-kicker{font-size:9px;letter-spacing:.2em;color:#697384}
+.opm-milestone-heading h2{margin:0;color:#111827;font-size:clamp(30px,4vw,48px);font-weight:900;letter-spacing:-.065em;line-height:1}
+.opm-milestone-heading p:not(.opm-section-kicker){margin:10px 0 0;color:#667085;font-size:12px;line-height:1.65}
+.opm-milestone-calendar-link{display:inline-flex;align-items:center;gap:9px;flex-shrink:0;padding:11px 14px;border-radius:9px;background:#172235;color:#fff;font-size:11px;font-weight:750;box-shadow:0 5px 15px rgba(23,34,53,.14);transition:transform .18s,background .18s}
+.opm-milestone-calendar-link:hover{transform:translateY(-2px);background:#294365}
+.opm-milestone-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:17px 0 23px}
+.opm-milestone-summary-item{min-width:0;padding:13px 14px;border:1px solid #e0e3e5;border-radius:11px;background:rgba(255,255,255,.78);display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px}
+.opm-milestone-summary-label{display:flex;align-items:center;gap:7px;color:#667085;font-size:10px;font-weight:750}
+.opm-milestone-summary-item strong{grid-column:2;grid-row:1/3;font-family:var(--font-mono);font-size:29px;line-height:1;color:#172235}
+.opm-milestone-summary-item small{color:#8a929d;font-size:9px}
+.opm-milestone-summary-item--overdue .opm-milestone-summary-label,.opm-milestone-summary-item--overdue strong{color:#bd3434}
+.opm-milestone-summary-item--critical .opm-milestone-summary-label,.opm-milestone-summary-item--critical strong{color:#b36b19}
+.opm-milestone-summary-item--warning .opm-milestone-summary-label,.opm-milestone-summary-item--warning strong{color:#9a792e}
+.opm-milestone-summary-item--checked .opm-milestone-summary-label,.opm-milestone-summary-item--checked strong{color:#25845d}
+.opm-milestone-list-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 12px}
+.opm-milestone-overline{color:#7b8492;font-size:8px;font-weight:850;letter-spacing:.2em}
+.opm-milestone-list-heading h3{margin:4px 0 0;color:#202b3b;font-size:17px;font-weight:850;letter-spacing:-.035em}
+.opm-milestone-window{padding:6px 9px;border-radius:99px;background:#e4e9ef;color:#536176;font-size:9px;font-weight:750;white-space:nowrap}
+.opm-milestone-card-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opm-milestone-status{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;border-radius:5px;background:#edf0f4;color:#586477;font-size:8px;font-weight:900;letter-spacing:.08em}
+.opm-milestone-status i{font-style:normal;opacity:.5}
+.opm-milestone-status--overdue{background:#fce8e8;color:#b4232e}
+.opm-milestone-status--critical{background:#fff0dd;color:#a85a12}
+.opm-milestone-status--warning{background:#f7f1df;color:#92702b}
+.opm-milestone-status--upcoming{background:#e9eef5;color:#536b8d}
+.opm-milestone-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px}
+.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.opm-milestone-control .opm-checkpoint-card{padding:16px;border:1px solid #dfe3e8;border-left:3px solid #94a3b8;border-radius:12px;background:rgba(255,255,255,.9);box-shadow:0 5px 18px rgba(23,32,44,.035);transition:transform .18s,box-shadow .18s}
+.opm-milestone-control .opm-checkpoint-card:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(23,32,44,.08)}
+.opm-milestone-control .opm-checkpoint-title{font-size:13px;line-height:1.45;margin-top:12px;color:#172235}
+.opm-milestone-control .opm-checkpoint-meta{color:#778292}
+.opm-milestone-control .opm-checkpoint-action{background:#f0f3f7;color:#48576b;border:1px solid #e6eaf0;border-radius:8px;padding:10px 11px}
+.opm-milestone-control .opm-checkpoint-progress-track{height:6px;background:#e9edf1}
+.opm-milestone-control .opm-checkpoint-progress-track span{background:linear-gradient(90deg,#607da8,#8da6c6)}
+html.dark .opm-milestone-control{background:linear-gradient(145deg,#111923 0%,#0d141e 52%,#151b27 100%);border-color:#303b49;box-shadow:0 20px 55px rgba(0,0,0,.24)}
+html.dark .opm-milestone-control:before{background:radial-gradient(circle,rgba(93,127,177,.2),transparent 68%)}
+html.dark .opm-milestone-heading{border-color:#303b49}
+html.dark .opm-milestone-heading .opm-section-kicker,html.dark .opm-milestone-overline{color:#94a3b8}
+html.dark .opm-milestone-heading h2,html.dark .opm-milestone-list-heading h3{color:#f3f6fb}
+html.dark .opm-milestone-heading p:not(.opm-section-kicker){color:#aab5c4}
+html.dark .opm-milestone-calendar-link{background:#e6edf7;color:#152238}
+html.dark .opm-milestone-calendar-link:hover{background:#fff}
+html.dark .opm-milestone-summary-item{background:rgba(29,39,53,.82);border-color:#354253}
+html.dark .opm-milestone-summary-label{color:#aab5c4}
+html.dark .opm-milestone-summary-item strong{color:#edf3fc}
+html.dark .opm-milestone-summary-item small{color:#8593a5}
+html.dark .opm-milestone-summary-item--overdue .opm-milestone-summary-label,html.dark .opm-milestone-summary-item--overdue strong{color:#ff8d91}
+html.dark .opm-milestone-summary-item--critical .opm-milestone-summary-label,html.dark .opm-milestone-summary-item--critical strong{color:#ffbd78}
+html.dark .opm-milestone-summary-item--warning .opm-milestone-summary-label,html.dark .opm-milestone-summary-item--warning strong{color:#e7cc82}
+html.dark .opm-milestone-summary-item--checked .opm-milestone-summary-label,html.dark .opm-milestone-summary-item--checked strong{color:#72d5a6}
+html.dark .opm-milestone-window{background:#273447;color:#c4d2e4}
+html.dark .opm-milestone-control .opm-checkpoint-card{background:#192332;border-color:#354253}
+html.dark .opm-milestone-control .opm-checkpoint-title{color:#f1f5fb}
+html.dark .opm-milestone-control .opm-checkpoint-meta{color:#9eacbd}
+html.dark .opm-milestone-control .opm-checkpoint-action{background:#243246;border-color:#34465c;color:#d5dfed}
+html.dark .opm-milestone-control .opm-checkpoint-progress-track{background:#344253}
+html.dark .opm-milestone-status{background:#29374a;color:#c6d4e6}
+html.dark .opm-milestone-status--overdue{background:#4a252c;color:#ff9a9e}
+html.dark .opm-milestone-status--critical{background:#4b3424;color:#ffc38a}
+html.dark .opm-milestone-status--warning{background:#453c25;color:#ebd58e}
+html.dark .opm-milestone-status--upcoming{background:#293b53;color:#b6cbea}
+@media(max-width:900px){.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.opm-milestone-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.opm-milestone-heading{align-items:flex-start;flex-direction:column}.opm-milestone-calendar-link{width:100%;justify-content:center}.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:1fr}.opm-milestone-list-heading{align-items:flex-start;flex-direction:column}.opm-milestone-window{white-space:normal}}
