@@ -1,14 +1,19 @@
 import { useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { Localized, useLanguage } from '../utils/i18n';
 
 interface WelcomeScreenProps {
   loading: boolean;
   onGoogleLogin: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
 }
 
 export function WelcomeScreen({
   loading,
   onGoogleLogin,
+  theme,
+  onToggleTheme,
 }: WelcomeScreenProps) {
   const { language, setLanguage } = useLanguage();
   const [imgError, setImgError] = useState(false);
@@ -23,7 +28,17 @@ export function WelcomeScreen({
         <div className="absolute -top-32 -left-28 h-80 w-80 rounded-full bg-teal-400/20 blur-3xl" />
         <div className="absolute -bottom-36 -right-24 h-96 w-96 rounded-full bg-orange-400/15 blur-3xl" />
       </div>
-      <div className="absolute top-4 right-4">
+      <div className="absolute top-4 right-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+          aria-pressed={theme === 'dark'}
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-100"
+        >
+          {theme === 'dark' ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5 text-blue-500" />}
+          <span>{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+        </button>
         <select aria-label="Language / Ngôn ngữ / 语言" value={language} onChange={(event) => setLanguage(event.target.value as 'vi' | 'en' | 'zh')} className="h-9 px-3 text-xs font-semibold bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md">
           <option value="vi">VN</option><option value="en">EN</option><option value="zh">中文</option>
         </select>
