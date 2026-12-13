@@ -7,7 +7,9 @@ import {
   FileSpreadsheet,
   GanttChartSquare,
   LogOut,
+  Moon,
   Pencil,
+  Sun,
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -203,7 +205,19 @@ function GoogleSignInButton({
 
 function WorkspaceApp() {
   const { language, setLanguage } = useLanguage();
-  const referenceDateIso = useMemo(() => getTodayIso(), []);
+  const [referenceDateIso, setReferenceDateIso] = useState<string>(() => getTodayIso());
+
+  useEffect(() => {
+    const refreshReferenceDate = () => setReferenceDateIso(getTodayIso());
+    const intervalId = window.setInterval(refreshReferenceDate, 60_000);
+    window.addEventListener('focus', refreshReferenceDate);
+    document.addEventListener('visibilitychange', refreshReferenceDate);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshReferenceDate);
+      document.removeEventListener('visibilitychange', refreshReferenceDate);
+    };
+  }, []);
   const initial = useMemo(() => loadLocalFallbackState(), []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('gantt');
@@ -415,7 +429,7 @@ function WorkspaceApp() {
     () =>
       cpAlerts
         .filter((a) => a.needsCheck)
-        .map((a) => `${a.task.id}:${a.task.checkpointDate || a.task.plannedFinish}`)
+        .map((a) => `${a.task.id}:${a.task.checkpointDate || a.task.plannedFinish}:${a.urgency}:${a.riskScore || 0}:${a.task.progress}:${a.task.checkpointChecked ? 'checked' : 'open'}`)
         .sort()
         .join('|'),
     [cpAlerts]
@@ -1421,7 +1435,7 @@ function WorkspaceApp() {
     <Localized>
     <div className="min-h-screen h-screen flex flex-col bg-slate-50/80 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Top Bar (Strict 3-Zone Contract) */}
-      <header className="h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-6 shrink-0">
+      <header className="h-14 bg-black/95 text-white backdrop-blur-sm border-b border-white/15 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-6 shrink-0">
         {/* Zone 1: Brand Title + Active Project */}
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="text-base font-extrabold font-display tracking-tight text-white whitespace-nowrap shrink-0 uppercase">
@@ -1515,7 +1529,7 @@ function WorkspaceApp() {
                 onClick={() => void handleLogout()}
                 aria-label="Đăng xuất Google"
                 title="Đăng xuất Google"
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-md"
+                className="p-2 text-white/70 hover:text-white border border-white/25 hover:border-white/50 rounded-md"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -1523,6 +1537,17 @@ function WorkspaceApp() {
           ) : (
             <GoogleSignInButton loading={isLoggingIn} onClick={() => void handleGoogleLogin()} />
           )}
+          <button
+            type="button"
+            onClick={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}
+            aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            aria-pressed={theme === 'dark'}
+            title={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white/90 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            {theme === 'dark' ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5 text-blue-200" />}
+            <span className="hidden sm:inline">{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+          </button>
           <select
             aria-label="Language / Ngôn ngữ / 语言"
             title="Language / Ngôn ngữ / 语言"
@@ -1572,7 +1597,6 @@ function WorkspaceApp() {
               cpAlerts={cpAlerts}
               referenceDateIso={referenceDateIso}
               alertWindowDays={project.checkpointAlertDays}
-              theme={theme}
               phaseFilter={ganttPhaseFilter}
               linkedSheetId={project.linkedSheetId}
               linkedSheetName={project.linkedSheetName}
@@ -1593,7 +1617,6 @@ function WorkspaceApp() {
               onAlertWindowChange={(days) =>
                 setProject((prev) => ({ ...prev, checkpointAlertDays: days }))
               }
-              onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
               onOpenCpAlertModal={() => setShowCpAlertModal(true)}
               onResetData={handleResetWorkspaceData}
               onDownloadExcel={handleDownloadExcel}
