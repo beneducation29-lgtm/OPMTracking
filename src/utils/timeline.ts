@@ -293,7 +293,7 @@ export function getCheckpointAlerts(
     const paceRatio = requiredDailyPace / Math.max(1, plannedDailyPace);
     const hasCheckpoint = Boolean(cpDate) && !task.checkpointChecked;
     const checkpointOverdue = hasCheckpoint && cpDays < 0;
-    const finishOverdue = finishDays < 0;
+    const finishOverdue = !isCompleted && finishDays < 0;
     const atRisk = !isCompleted && (
       finishOverdue ||
       (finishDays <= alertWindowDays && progressGap >= 15) ||
