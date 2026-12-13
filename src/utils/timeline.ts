@@ -291,32 +291,39 @@ export function getCheckpointAlerts(
     const requiredDailyPace = remainingDays > 0 ? remainingProgress / remainingDays : remainingProgress;
     const plannedDailyPace = 100 / totalDuration;
     const paceRatio = requiredDailyPace / Math.max(1, plannedDailyPace);
-    const overdue = finishDays < 0;
+    const hasCheckpoint = Boolean(cpDate) && !task.checkpointChecked;
+    const checkpointOverdue = hasCheckpoint && cpDays < 0;
+    const finishOverdue = !isCompleted && finishDays < 0;
+    const overdue = checkpointOverdue || (!hasCheckpoint && finishOverdue);
     const atRisk = !isCompleted && (
-      overdue ||
+      finishOverdue ||
       (finishDays <= alertWindowDays && progressGap >= 15) ||
       (finishDays <= Math.max(3, alertWindowDays * 2) && progressGap >= 25) ||
       (finishDays >= 0 && paceRatio >= 1.5 && progressGap >= 10)
     );
 
-    const hasCheckpoint = Boolean(cpDate) && !task.checkpointChecked;
     if (!hasCheckpoint && !atRisk) continue;
     const daysUntil = cpDate ? cpDays : finishDays;
     if (daysUntil > alertWindowDays && !atRisk) continue;
 
+    // A checkpoint deadline and the planned task finish are separate signals.
+    // A late CP must be marked overdue even when the task's planned finish is later.
     const riskScore = Math.max(0, Math.min(100, Math.round(
-      (overdue ? 55 : 0) + Math.max(0, progressGap) * 1.2 + Math.max(0, paceRatio - 1) * 18
+      (checkpointOverdue ? 65 : finishOverdue ? 50 : 0) +
+      Math.max(0, progressGap) * 1.2 +
+      Math.max(0, paceRatio - 1) * 18
     )));
     let urgency: CheckpointAlert['urgency'] = 'upcoming';
     if (overdue) urgency = 'overdue';
-    else if (daysUntil <= 2 || riskScore >= 65) urgency = 'critical';
+    else if (finishOverdue || daysUntil <= 2 || riskScore >= 65) urgency = 'critical';
     else if (daysUntil <= Math.max(3, Math.ceil(alertWindowDays * 0.7)) || atRisk) urgency = 'warning';
 
     const reasons: string[] = [];
-    if (overdue) reasons.push('Đã quá hạn hoàn thành');
+    if (checkpointOverdue) reasons.push('Checkpoint đã quá hạn');
+    if (finishOverdue) reasons.push('Đã quá hạn hoàn thành kế hoạch');
     if (progressGap >= 15) reasons.push(`Tiến độ thấp hơn kế hoạch khoảng ${progressGap} điểm %`);
     if (paceRatio >= 1.5 && finishDays >= 0) reasons.push('Tốc độ cần đạt cao hơn đáng kể so với kế hoạch');
-    if (hasCheckpoint && cpDays <= alertWindowDays) reasons.push(cpDays < 0 ? 'Checkpoint đã quá hạn' : `Checkpoint còn ${cpDays} ngày`);
+    if (hasCheckpoint && !checkpointOverdue && cpDays <= alertWindowDays) reasons.push(`Checkpoint còn ${cpDays} ngày`);
 
     alerts.push({
       task,
@@ -328,8 +335,16 @@ export function getCheckpointAlerts(
     });
   }
 
+  const urgencyRank: Record<CheckpointAlert['urgency'], number> = {
+    overdue: 0,
+    critical: 1,
+    warning: 2,
+    upcoming: 3,
+  };
   return alerts.sort((a, b) =>
-    (b.riskScore || 0) - (a.riskScore || 0) || a.daysUntilCp - b.daysUntilCp
+    urgencyRank[a.urgency] - urgencyRank[b.urgency] ||
+    (b.riskScore || 0) - (a.riskScore || 0) ||
+    a.daysUntilCp - b.daysUntilCp
   );
 }
 

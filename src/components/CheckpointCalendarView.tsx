@@ -231,6 +231,7 @@ export function CheckpointCalendarView({
             <option value={5}>5 ngày</option>
             <option value={7}>7 ngày</option>
             <option value={14}>14 ngày</option>
+            <option value={30}>30 ngày</option>
           </select>
 
           {accessToken ? (

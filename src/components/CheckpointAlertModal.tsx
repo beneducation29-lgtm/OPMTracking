@@ -61,17 +61,21 @@ export function CheckpointAlertModal({
 
   if (!open) return null;
 
+  const urgencyRank = { overdue: 0, critical: 1, warning: 2, upcoming: 3 } as const;
   const urgentAlerts = [...alerts.filter((a) => a.needsCheck)].sort(
-    (a, b) => a.daysUntilCp - b.daysUntilCp
+    (a, b) => urgencyRank[a.urgency] - urgencyRank[b.urgency] ||
+      (b.riskScore || 0) - (a.riskScore || 0) ||
+      a.daysUntilCp - b.daysUntilCp
   );
-  const overdueCount = urgentAlerts.filter((a) => a.daysUntilCp < 0).length;
-  const dueTodayCount = urgentAlerts.filter((a) => a.daysUntilCp === 0).length;
-  const upcomingCount = urgentAlerts.filter((a) => a.daysUntilCp > 0).length;
+  const overdueCount = urgentAlerts.filter((a) => a.urgency === 'overdue').length;
+  const dueTodayCount = urgentAlerts.filter((a) => a.daysUntilCp === 0 && a.urgency !== 'overdue').length;
+  const criticalCount = urgentAlerts.filter((a) => a.urgency === 'critical').length;
+  const upcomingCount = urgentAlerts.filter((a) => a.daysUntilCp > 0 && a.urgency !== 'overdue').length;
   const checkedCpCount = allTasks.filter(
     (t) => !t.isPhase && (t.isCheckpoint || Boolean(t.checkpointDate)) && t.checkpointChecked
   ).length;
 
-  const hasCritical = overdueCount > 0 || dueTodayCount > 0;
+  const hasCritical = overdueCount > 0 || dueTodayCount > 0 || criticalCount > 0;
 
   return (
     <Localized>
@@ -197,10 +201,11 @@ export function CheckpointAlertModal({
                 const cpDate = t.checkpointDate || t.plannedFinish;
                 const isOverdue = alert.daysUntilCp < 0;
                 const isToday = alert.daysUntilCp === 0;
+                const isScheduleOverdue = alert.urgency === 'critical' && alert.daysUntilCp > 0 && (alert.riskReason || '').includes('Đã quá hạn hoàn thành kế hoạch');
                 const isCritical = isOverdue || isToday || alert.urgency === 'critical';
                 const latestAction = t.actionHistory?.[0] || '';
                 const statusLabel = STATUS_LABELS_VI[t.agileStatus] || t.agileStatus;
-                const actionHint = alert.daysUntilCp < 0
+                const actionHint = alert.daysUntilCp < 0 || isScheduleOverdue
                   ? 'Quá hạn: mở escalation ngay, chốt owner và kế hoạch phục hồi trong ngày.'
                   : alert.daysUntilCp <= 1
                     ? 'T-1 / T-0: tổ chức CP war-room, xác nhận evidence và người phê duyệt.'
@@ -208,7 +213,7 @@ export function CheckpointAlertModal({
                       ? 'T-3: pre-review hồ sơ, kiểm tra blocker và xác nhận tiêu chí pass/fail.'
                       : alert.daysUntilCp <= 7
                         ? 'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.'
-                        : 'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.';
+                        : alert.daysUntilCp <= 14 ? 'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.' : 'T-30: khóa scope, owner, deliverable và kế hoạch chuẩn bị.';
 
                 return (
                   <div
