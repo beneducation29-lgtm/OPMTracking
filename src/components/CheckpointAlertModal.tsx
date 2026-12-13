@@ -201,10 +201,11 @@ export function CheckpointAlertModal({
                 const cpDate = t.checkpointDate || t.plannedFinish;
                 const isOverdue = alert.daysUntilCp < 0;
                 const isToday = alert.daysUntilCp === 0;
+                const isScheduleOverdue = alert.urgency === 'critical' && alert.daysUntilCp > 0 && (alert.riskReason || '').includes('Đã quá hạn hoàn thành kế hoạch');
                 const isCritical = isOverdue || isToday || alert.urgency === 'critical';
                 const latestAction = t.actionHistory?.[0] || '';
                 const statusLabel = STATUS_LABELS_VI[t.agileStatus] || t.agileStatus;
-                const actionHint = alert.daysUntilCp < 0
+                const actionHint = alert.daysUntilCp < 0 || isScheduleOverdue
                   ? 'Quá hạn: mở escalation ngay, chốt owner và kế hoạch phục hồi trong ngày.'
                   : alert.daysUntilCp <= 1
                     ? 'T-1 / T-0: tổ chức CP war-room, xác nhận evidence và người phê duyệt.'
