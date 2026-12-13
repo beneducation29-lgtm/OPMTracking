@@ -14,15 +14,11 @@ import {
   FileSpreadsheet,
   FolderPlus,
   Link2,
-  Maximize2,
-  Minimize2,
   MessageSquarePlus,
-  Moon,
   Pencil,
   Plus,
   ShieldAlert,
   RotateCcw,
-  Sun,
   X,
   ZoomIn,
   ZoomOut,
@@ -71,7 +67,6 @@ interface GanttWorkspaceProps {
   cpAlerts: CheckpointAlert[];
   referenceDateIso: string;
   alertWindowDays: number;
-  theme: 'light' | 'dark';
   phaseFilter: string;
   linkedSheetId?: string;
   linkedSheetName?: string;
@@ -87,7 +82,6 @@ interface GanttWorkspaceProps {
   onAttachTaskSheet: (taskId: string, url: string, label?: string) => void;
   onAddTask: (isPhase: boolean, parentPhaseId?: string) => void;
   onAlertWindowChange: (days: number) => void;
-  onToggleTheme: () => void;
   onOpenCpAlertModal: () => void;
   onResetData: () => void;
   onDownloadExcel: () => void;
@@ -114,7 +108,6 @@ export function GanttWorkspace({
   cpAlerts,
   referenceDateIso,
   alertWindowDays,
-  theme,
   phaseFilter,
   linkedSheetId,
   linkedSheetName,
@@ -130,7 +123,6 @@ export function GanttWorkspace({
   onAttachTaskSheet,
   onAddTask,
   onAlertWindowChange,
-  onToggleTheme,
   onOpenCpAlertModal,
   onResetData,
   onDownloadExcel,
@@ -140,7 +132,6 @@ export function GanttWorkspace({
   onJumpToDashboard,
 }: GanttWorkspaceProps) {
   const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
-  const [isWorkItemsFullscreen, setIsWorkItemsFullscreen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('ALL');
   const [onlyCheckpoints, setOnlyCheckpoints] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('both');
@@ -153,19 +144,6 @@ export function GanttWorkspace({
   const [sheetLabelDraft, setSheetLabelDraft] = useState<string>('');
   const [sheetDraftError, setSheetDraftError] = useState<string>('');
 
-  useEffect(() => {
-    if (!isWorkItemsFullscreen) return;
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsWorkItemsFullscreen(false);
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isWorkItemsFullscreen]);
 
   const leftScrollRef = useRef<HTMLDivElement>(null);
   const rightScrollRef = useRef<HTMLDivElement>(null);
@@ -555,35 +533,6 @@ export function GanttWorkspace({
               Cảnh báo CP ({urgentAlerts.length})
             </button>
 
-            <div className="inline-flex items-center border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-100/80 dark:bg-slate-800 p-0.5">
-              <button
-                type="button"
-                onClick={() => theme !== 'light' && onToggleTheme()}
-                aria-pressed={theme === 'light'}
-                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
-                  theme === 'light'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Sun className="w-3 h-3 text-amber-500" />
-                Sáng
-              </button>
-              <button
-                type="button"
-                onClick={() => theme !== 'dark' && onToggleTheme()}
-                aria-pressed={theme === 'dark'}
-                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
-                  theme === 'dark'
-                    ? 'bg-slate-900 text-slate-100 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <Moon className="w-3 h-3 text-blue-400" />
-                Tối
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={() => onAddTask(true)}
@@ -595,17 +544,8 @@ export function GanttWorkspace({
           </div>
         </div>
 
-        {/* Hạng mục & Bộ phận: only this section expands to full screen. */}
-        <div
-          role={isWorkItemsFullscreen ? 'dialog' : undefined}
-          aria-modal={isWorkItemsFullscreen ? true : undefined}
-          aria-labelledby={isWorkItemsFullscreen ? 'work-items-fullscreen-title' : undefined}
-          className={`bg-white dark:bg-slate-900 ${
-            isWorkItemsFullscreen
-              ? 'fixed inset-0 z-[100] overflow-y-auto rounded-none border-0 p-4 sm:p-8 shadow-none'
-              : 'relative'
-          }`}
-        >
+        {/* Project portfolio stays in the normal editorial page flow. */}
+        <div className="bg-white dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="opm-section-kicker">01 / PROJECT PORTFOLIO</p>
@@ -616,28 +556,12 @@ export function GanttWorkspace({
               {phases.length} giai đoạn · {leafTasks.length} đầu mục · Chọn một nhóm để xem timeline tương ứng
             </p>
           </div>
-          {isWorkItemsFullscreen && (
-            <button
-              type="button"
-              onClick={() => setIsWorkItemsFullscreen(false)}
-              aria-expanded={isWorkItemsFullscreen}
-              aria-label="Thu nhỏ Hạng mục & Bộ phận"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-            >
-              <Minimize2 className="h-4 w-4" />
-              Thu nhỏ
-            </button>
-          )}
         </div>
-        <div className={`grid gap-3 ${
-          isWorkItemsFullscreen
-            ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
-            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2.5'
-        }`}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
           <button
             type="button"
             onClick={() => onPhaseFilterChange('ALL')}
-            className={`text-left rounded-lg border transition-all ${isWorkItemsFullscreen ? 'p-5 min-h-[132px]' : 'p-3'} ${
+            className={`text-left rounded-lg border transition-all p-3 ${
               phaseFilter === 'ALL'
                 ? 'bg-slate-50 dark:bg-slate-800/80 border-blue-500/80 ring-1 ring-blue-500/20'
                 : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
@@ -660,7 +584,7 @@ export function GanttWorkspace({
             return (
               <div
                 key={ph.id}
-                className={`rounded-lg border transition-all flex flex-col justify-between ${isWorkItemsFullscreen ? 'p-5 min-h-[180px] gap-4' : 'p-3 gap-1.5'} ${
+                className={`rounded-lg border transition-all flex flex-col justify-between p-3 gap-1.5 ${
                   active
                     ? 'bg-blue-50/40 dark:bg-blue-950/30 border-blue-500/80 ring-1 ring-blue-500/20'
                     : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -672,15 +596,15 @@ export function GanttWorkspace({
                     onClick={() => onPhaseFilterChange(phaseFilter === ph.id ? 'ALL' : ph.id)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <p className={isWorkItemsFullscreen ? 'text-base font-semibold text-blue-600 dark:text-blue-400 whitespace-normal break-words' : 'text-xs font-semibold text-blue-600 dark:text-blue-400 truncate'}>
+                    <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 truncate">
                       {ph.title}
                     </p>
-                    <p className={isWorkItemsFullscreen ? 'mt-1 text-sm text-slate-500 dark:text-slate-400 whitespace-normal break-words' : 'text-[11px] text-slate-500 dark:text-slate-400 truncate'}>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {ph.department || 'Tracking'}
                     </p>
                   </button>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className={isWorkItemsFullscreen ? 'text-base font-bold font-mono-tabular text-slate-900 dark:text-slate-100' : 'text-xs font-bold font-mono-tabular text-slate-900 dark:text-slate-100'}>
+                    <span className="text-xs font-bold font-mono-tabular text-slate-900 dark:text-slate-100">
                       {ph.progress}%
                     </span>
                     <button
@@ -694,7 +618,7 @@ export function GanttWorkspace({
                   </div>
                 </div>
 
-                <div className={`${isWorkItemsFullscreen ? 'h-2.5' : 'h-1.5'} w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden`}>
+                <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-blue-600 dark:bg-blue-500 rounded-full transition-all"
                     style={{ width: `${ph.progress}%` }}
@@ -702,7 +626,7 @@ export function GanttWorkspace({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <p className={isWorkItemsFullscreen ? 'text-xs text-slate-500 dark:text-slate-400 whitespace-normal break-words font-mono-tabular' : 'text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono-tabular'}>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
                     {childCount} hạng mục · {ph.assignee || 'Chưa giao'}
                   </p>
                   <button
@@ -724,7 +648,7 @@ export function GanttWorkspace({
             <button
               type="button"
               onClick={() => onAddTask(true)}
-              className={`rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-left hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors flex flex-col justify-center gap-1 ${isWorkItemsFullscreen ? 'p-5 min-h-[180px]' : 'p-3'}`}
+              className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-left hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors flex flex-col justify-center gap-1 p-3"
             >
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 + Thêm Giai đoạn / Bộ phận
@@ -865,20 +789,6 @@ export function GanttWorkspace({
             </button>
           </div>
         </div>
-        {!isWorkItemsFullscreen && (
-          <div className="flex justify-end px-3.5 py-2 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => setIsWorkItemsFullscreen(true)}
-              aria-expanded={false}
-              aria-label="Mở rộng Hạng mục & Bộ phận toàn màn hình"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-            >
-              <Maximize2 className="h-4 w-4" />
-              Mở rộng toàn màn hình
-            </button>
-          </div>
-        )}
 
         {/* Bottom Filter Row */}
         <div className="px-3.5 py-2 flex flex-wrap items-center gap-2 bg-slate-50/40 dark:bg-slate-950/30 rounded-b-xl">
