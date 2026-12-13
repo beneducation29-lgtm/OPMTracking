@@ -167,3 +167,28 @@ html.dark .opm-checkpoint-card,html.dark .opm-checkpoint-empty{background:#1d232
 html.dark .opm-checkpoint-title,html.dark .opm-checkpoint-empty{color:#f1f5f9}
 html.dark .opm-checkpoint-meta,html.dark .opm-checkpoint-reason,html.dark .opm-checkpoint-empty p{color:#a1a1aa}
 html.dark .opm-checkpoint-reason{border-color:#343c46}
+
+
+/* Global light/dark theme contract for every workspace tab and native control. */
+html{color-scheme:light;transition:background-color .18s ease,color .18s ease}
+html.dark{color-scheme:dark}
+html,body,#root{min-height:100%;background-color:#f7f7f5}
+html.dark,html.dark body,html.dark #root{background-color:#090d16;color:#f1f5f9}
+html.dark input,html.dark select,html.dark textarea{color-scheme:dark}
+html:not(.dark) input,html:not(.dark) select,html:not(.dark) textarea{color-scheme:light}
+.opm-content-intro{border-color:#deded9}
+html.dark .opm-content-intro{border-color:#30343c}
+html.dark .opm-content-intro h2{color:#f4f4f2}
+html.dark .opm-content-intro p:not(.opm-section-kicker),html.dark .opm-scroll-cue{color:#a1a1aa}
+html.dark .opm-section-kicker{color:#a1a1aa}
+html.dark .opm-editorial-text-link{color:#93b4f5}
+.opm-checkpoint-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;color:#777;font-size:10px;font-weight:700}
+.opm-checkpoint-progress-meta strong{font-family:var(--font-mono);color:#444;font-size:10px}
+.opm-checkpoint-progress-track{height:5px;margin-top:6px;background:#e8e8e3;border-radius:99px;overflow:hidden}
+.opm-checkpoint-progress-track span{display:block;height:100%;background:#647da8;border-radius:99px;transition:width .2s ease}
+.opm-checkpoint-action{margin-top:10px;padding:9px 10px;background:#f2f4f7;border-radius:7px;color:#374151;font-size:10px;line-height:1.55;font-weight:650}
+html.dark .opm-checkpoint-progress-meta{color:#a1a1aa}
+html.dark .opm-checkpoint-progress-meta strong{color:#e5e7eb}
+html.dark .opm-checkpoint-progress-track{background:#343c46}
+html.dark .opm-checkpoint-progress-track span{background:#8aa6d6}
+html.dark .opm-checkpoint-action{background:#252d38;color:#dbe5f4}
