@@ -1541,8 +1541,8 @@ export function GanttWorkspace({
                   const phaseName = alert.task.parentId ? phaseMap.get(alert.task.parentId)?.title : '';
                   const tone = alert.urgency === 'overdue' ? 'overdue' : alert.urgency === 'critical' ? 'critical' : alert.urgency === 'warning' ? 'warning' : 'upcoming';
                   const dueLabel = alert.daysUntilCp < 0 ? `Trễ ${Math.abs(alert.daysUntilCp)} ngày` : alert.daysUntilCp === 0 ? 'Đến hạn hôm nay' : `Còn ${alert.daysUntilCp} ngày`;
-                  const checkpointStage = alert.daysUntilCp < 0 ? 'OVERDUE' : alert.daysUntilCp === 0 ? 'T-0' : alert.daysUntilCp === 1 ? 'T-1' : alert.daysUntilCp <= 3 ? 'T-3' : alert.daysUntilCp <= 7 ? 'T-7' : alert.daysUntilCp <= 14 ? 'T-14' : 'UPCOMING';
-                  const recommendedAction = alert.urgency === 'overdue' ? 'Escalate ngay, chốt owner và kế hoạch phục hồi.' : alert.daysUntilCp <= 1 ? 'Xác nhận evidence, tiêu chí pass/fail và người phê duyệt.' : alert.daysUntilCp <= 3 ? 'Pre-review hồ sơ, blocker và nguồn lực.' : alert.daysUntilCp <= 7 ? 'Rà soát phụ thuộc và deliverable với owner.' : 'Xác nhận scope, owner và lịch pre-check.';
+                  const checkpointStage = alert.daysUntilCp < 0 ? 'OVERDUE' : alert.daysUntilCp === 0 ? 'T-0' : alert.daysUntilCp === 1 ? 'T-1' : alert.daysUntilCp <= 3 ? 'T-3' : alert.daysUntilCp <= 7 ? 'T-7' : alert.daysUntilCp <= 14 ? 'T-14' : alert.daysUntilCp <= 30 ? 'T-30' : 'UPCOMING';
+                  const recommendedAction = alert.urgency === 'overdue' ? 'Escalate ngay, chốt owner và kế hoạch phục hồi.' : alert.daysUntilCp <= 1 ? 'Xác nhận evidence, tiêu chí pass/fail và người phê duyệt.' : alert.daysUntilCp <= 3 ? 'Pre-review hồ sơ, blocker và nguồn lực.' : alert.daysUntilCp <= 7 ? 'Rà soát phụ thuộc và deliverable với owner.' : alert.daysUntilCp <= 14 ? 'Xác nhận scope, owner và lịch pre-check.' : 'T-30: khóa scope, owner, deliverable và kế hoạch chuẩn bị.';
                   return (
                     <article key={alert.task.id} className={`opm-checkpoint-card opm-checkpoint-card--${tone}`}>
                       <div className="flex items-center justify-between gap-2">
