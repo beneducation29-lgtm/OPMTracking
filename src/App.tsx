@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+const factoryHero = new URL('./assets/images/welcome_factory_isometric_1796831774984.jpg', import.meta.url).href;
 import { LanguageProvider, Localized, translateText, useLanguage } from './utils/i18n';
 const GanttWorkspace = lazy(() => import('./components/GanttWorkspace').then((m) => ({ default: m.GanttWorkspace })));
 const DashboardView = lazy(() => import('./components/DashboardView').then((m) => ({ default: m.DashboardView })));
@@ -1423,7 +1424,7 @@ function WorkspaceApp() {
       <header className="h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-6 shrink-0">
         {/* Zone 1: Brand Title + Active Project */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-base font-bold font-display tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
+          <span className="text-base font-extrabold font-display tracking-tight text-white whitespace-nowrap shrink-0 uppercase">
             OPM Tracking
           </span>
           <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">
@@ -1468,7 +1469,7 @@ function WorkspaceApp() {
               type="button"
               onClick={() => setEditingProjectMeta(true)}
               title="Nhấp để đổi tên dự án & Sprint"
-              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white truncate max-w-[230px]"
+              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-white/70 hover:text-white truncate max-w-[230px]"
             >
               <span className="truncate">{project.name}</span>
               <Pencil className="w-3 h-3 text-slate-400 shrink-0" />
@@ -1487,8 +1488,8 @@ function WorkspaceApp() {
                 onClick={() => setActiveTab(item.id)}
                 className={`py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'border-blue-600 text-slate-900 dark:text-white'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'border-white text-white'
+                    : 'border-transparent text-white/60 hover:text-white'
                 }`}
               >
                 {item.label}
@@ -1506,7 +1507,7 @@ function WorkspaceApp() {
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {user && accessToken ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-600 dark:text-slate-300 hidden lg:inline max-w-[160px] truncate">
+              <span className="text-xs text-white/70 hidden lg:inline max-w-[160px] truncate">
                 {user.displayName || user.email}
               </span>
               <button
@@ -1527,7 +1528,7 @@ function WorkspaceApp() {
             title="Language / Ngôn ngữ / 语言"
             value={language}
             onChange={(event) => setLanguage(event.target.value as 'vi' | 'en' | 'zh')}
-            className="h-8 px-2 text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200"
+            className="h-8 px-2 text-xs font-semibold bg-black border border-white/25 rounded-md text-white"
           >
             <option value="vi">VN</option>
             <option value="en">EN</option>
@@ -1539,7 +1540,31 @@ function WorkspaceApp() {
       {/* Body Layout: Full-Width Main Viewport (no duplicate left sidebar rail) */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Main Viewport */}
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto scroll-smooth bg-[#f7f7f5] dark:bg-slate-950 p-4 lg:p-6">
+          <section className="opm-editorial-hero -mx-4 -mt-4 mb-10 lg:-mx-6 lg:-mt-6"
+            style={{ backgroundImage: `linear-gradient(90deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.9) 38%,rgba(0,0,0,.45) 72%,rgba(0,0,0,.2) 100%),linear-gradient(0deg,rgba(0,0,0,.65),transparent 45%),url(${factoryHero})` }}>
+            <div className="opm-editorial-inner">
+              <div className="opm-editorial-copy">
+                <p className="opm-eyebrow"><span /> OPERATION PROJECT MANAGEMENT / LIVE WORKSPACE</p>
+                <h1>Kiểm soát<br />mọi cột mốc.</h1>
+                <p className="opm-hero-lead">Toàn cảnh dự án. Từng đầu mục công việc. Mọi checkpoint đều trong tầm kiểm soát.</p>
+                <p className="opm-hero-description">Không gian điều hành tập trung cho OPM nhà máy: theo dõi tiến độ thực tế, phát hiện rủi ro sớm và chuẩn bị trước mỗi mốc quan trọng.</p>
+                <div className="opm-hero-actions"><a href="#opm-workspace-content" className="opm-primary-link">Xem tiến độ dự án <span>↓</span></a><span className="opm-live-label"><i /> WORKSPACE ACTIVE</span></div>
+                <div className="opm-hero-stats">
+                  <div><strong>{metrics.totalTasks}</strong><span>ĐẦU MỤC</span></div>
+                  <div><strong>{metrics.overallProgress}%</strong><span>TIẾN ĐỘ TỔNG</span></div>
+                  <div><strong>{metrics.upcomingCheckpoints}</strong><span>CHECKPOINT</span></div>
+                  <div><strong>{metrics.highRiskTasks + metrics.overdueOrCriticalCp}</strong><span>RỦI RO CẦN CHÚ Ý</span></div>
+                </div>
+              </div>
+              <div className="opm-hero-foot"><span>OPM TRACKING · {project.name}</span><a href="#opm-workspace-content">CUỘN ĐỂ TIẾP TỤC ↓</a></div>
+            </div>
+          </section>
+          <section id="opm-workspace-content" className="opm-content-intro">
+            <div><p className="opm-section-kicker">PROJECT CONTROL / 01</p><h2>{activeTab === 'gantt' ? 'Từ tổng thể đến từng công việc.' : navItems.find((item) => item.id === activeTab)?.label}</h2><p>Theo dõi, cập nhật và kiểm soát tiến độ trên cùng một workspace.</p></div>
+            <div className="opm-scroll-cue">SCROLL TO EXPLORE <span>↓</span></div>
+          </section>
+          <div className="opm-workspace-panel">
           {activeTab === 'gantt' && (
             <GanttWorkspace
               tasks={tasks}
@@ -1670,6 +1695,7 @@ function WorkspaceApp() {
               onJumpToCalendar={() => setActiveTab('calendar')}
             />
           )}
+          </div>
         </main>
       </div>
 
