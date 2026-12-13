@@ -464,7 +464,7 @@ function WorkspaceApp() {
       if (!cpDate) continue;
       const days = diffDays(today, cpDate);
       if (days > project.checkpointAlertDays) continue;
-      const stage = days < 0 ? 'overdue' : days === 0 ? 'due' : [1, 3, 7, 14].includes(days) ? `t${days}` : '';
+      const stage = days < 0 ? 'overdue' : days === 0 ? 'due' : [1, 2, 3, 7, 14].includes(days) ? `t${days}` : '';
       if (!stage) continue;
       const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications still work when storage is unavailable. */ }
