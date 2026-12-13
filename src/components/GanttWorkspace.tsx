@@ -461,6 +461,15 @@ export function GanttWorkspace({
   return (
     <Localized>
     <div className="flex flex-col gap-3.5 pb-6">
+      <section className="opm-editorial-section-heading">
+        <div>
+          <p className="opm-section-kicker">01 / PROJECT PORTFOLIO</p>
+          <h2>Dự án &amp; các giai đoạn triển khai</h2>
+          <p>Tổng quan các nhóm công việc đang quản lý, phân theo giai đoạn và bộ phận phụ trách.</p>
+        </div>
+        <span className="opm-section-index">{phases.length.toString().padStart(2, '0')} NHÓM</span>
+      </section>
+
       {/* 1. Streamlined Summary Strip + Live Cross-Feature Connectors */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3 rounded-xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -599,23 +608,26 @@ export function GanttWorkspace({
         >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="work-items-fullscreen-title" className="text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100">
-              Hạng mục & Bộ phận
+            <p className="opm-section-kicker">01 / PROJECT PORTFOLIO</p>
+            <h2 id="work-items-fullscreen-title" className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+              Danh mục giai đoạn &amp; bộ phận
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {phases.length} nhóm · {leafTasks.length} hạng mục · Chọn một nhóm để lọc tiến độ
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {phases.length} giai đoạn · {leafTasks.length} đầu mục · Chọn một nhóm để xem timeline tương ứng
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsWorkItemsFullscreen((current) => !current)}
-            aria-expanded={isWorkItemsFullscreen}
-            aria-label={isWorkItemsFullscreen ? 'Thu nhỏ Hạng mục & Bộ phận' : 'Mở rộng Hạng mục & Bộ phận toàn màn hình'}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            {isWorkItemsFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            {isWorkItemsFullscreen ? 'Thu nhỏ' : 'Mở rộng toàn màn hình'}
-          </button>
+          {isWorkItemsFullscreen && (
+            <button
+              type="button"
+              onClick={() => setIsWorkItemsFullscreen(false)}
+              aria-expanded={isWorkItemsFullscreen}
+              aria-label="Thu nhỏ Hạng mục & Bộ phận"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+            >
+              <Minimize2 className="h-4 w-4" />
+              Thu nhỏ
+            </button>
+          )}
         </div>
         <div className={`grid gap-3 ${
           isWorkItemsFullscreen
@@ -853,6 +865,20 @@ export function GanttWorkspace({
             </button>
           </div>
         </div>
+        {!isWorkItemsFullscreen && (
+          <div className="flex justify-end px-3.5 py-2 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setIsWorkItemsFullscreen(true)}
+              aria-expanded={false}
+              aria-label="Mở rộng Hạng mục & Bộ phận toàn màn hình"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+            >
+              <Maximize2 className="h-4 w-4" />
+              Mở rộng toàn màn hình
+            </button>
+          </div>
+        )}
 
         {/* Bottom Filter Row */}
         <div className="px-3.5 py-2 flex flex-wrap items-center gap-2 bg-slate-50/40 dark:bg-slate-950/30 rounded-b-xl">
@@ -1036,7 +1062,18 @@ export function GanttWorkspace({
         </div>
       ) : (
         <>
-          {/* 3. Split-Pane Gantt Chart + Bottom Color Legend */}
+          {(viewMode === 'both' || viewMode === 'gantt') && (
+        <section className="opm-editorial-section-heading opm-editorial-section-heading--timeline">
+          <div>
+            <p className="opm-section-kicker">02 / DELIVERY TIMELINE</p>
+            <h2>Timeline theo từng giai đoạn</h2>
+            <p>Đối chiếu kế hoạch, tiến độ thực tế, quan hệ phụ thuộc và các mốc kiểm soát trên cùng trục thời gian.</p>
+          </div>
+          <span className="opm-section-index">WBS · GANTT</span>
+        </section>
+      )}
+
+      {/* 3. Split-Pane Gantt Chart + Bottom Color Legend */}
           {(viewMode === 'both' || viewMode === 'gantt') && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden flex flex-col">
               <div className="flex min-h-[320px] max-h-[540px] overflow-hidden">
@@ -1576,6 +1613,49 @@ export function GanttWorkspace({
             </div>
           )}
 
+          <section className="opm-checkpoint-editorial">
+            <div className="opm-editorial-section-heading">
+              <div>
+                <p className="opm-section-kicker">03 / CHECKPOINT CONTROL</p>
+                <h2>Checkpoint Watchlist</h2>
+                <p>Các mốc cần chuẩn bị, xác nhận hoặc xử lý rủi ro trước khi đến hạn.</p>
+              </div>
+              <button type="button" onClick={onJumpToCalendar} className="opm-editorial-text-link">
+                Mở lịch checkpoint <CalendarClock className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {cpAlerts.length > 0 ? (
+              <div className="opm-checkpoint-grid">
+                {cpAlerts.slice(0, 6).map((alert) => {
+                  const cpDate = alert.task.checkpointDate || alert.task.plannedFinish;
+                  const phaseName = alert.task.parentId ? phaseMap.get(alert.task.parentId)?.title : '';
+                  const tone = alert.urgency === 'overdue' ? 'overdue' : alert.urgency === 'critical' ? 'critical' : alert.urgency === 'warning' ? 'warning' : 'upcoming';
+                  const dueLabel = alert.daysUntilCp < 0 ? `Trễ ${Math.abs(alert.daysUntilCp)} ngày` : alert.daysUntilCp === 0 ? 'Đến hạn hôm nay' : `Còn ${alert.daysUntilCp} ngày`;
+                  return (
+                    <article key={alert.task.id} className={`opm-checkpoint-card opm-checkpoint-card--${tone}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="opm-checkpoint-status">{alert.urgency === 'overdue' ? 'QUÁ HẠN' : alert.urgency === 'critical' ? 'ƯU TIÊN CAO' : alert.urgency === 'warning' ? 'CẦN CHUẨN BỊ' : 'SẮP TỚI'}</span>
+                        <span className="opm-checkpoint-date">{formatShortDateVi(cpDate)}</span>
+                      </div>
+                      <button type="button" onClick={() => onSelectTask(alert.task)} className="opm-checkpoint-title">{alert.task.title}</button>
+                      <p className="opm-checkpoint-meta">{phaseName ? `${phaseName} · ` : ''}{alert.task.assignee || 'Chưa phân công'}</p>
+                      <div className="flex items-center justify-between gap-3 mt-3">
+                        <span className="opm-checkpoint-due">{dueLabel}</span>
+                        <button type="button" onClick={() => onSelectTask(alert.task)} className="opm-checkpoint-open">Chi tiết <span>↗</span></button>
+                      </div>
+                      {alert.riskReason && <p className="opm-checkpoint-reason">{alert.riskReason}</p>}
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="opm-checkpoint-empty">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <div><strong>Không có checkpoint cần xử lý trong ngưỡng hiện tại.</strong><p>Ngưỡng theo dõi đang đặt ở {alertWindowDays} ngày. Các mốc xa hơn vẫn được giữ trong timeline.</p></div>
+              </div>
+            )}
+          </section>
+
           {/* 4. Action & Status Tracking Table ("Bảng Tình trạng & Action từng đầu mục") */}
           {(viewMode === 'both' || viewMode === 'table') && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
@@ -1585,7 +1665,7 @@ export function GanttWorkspace({
                     Bảng Tình trạng &amp; Action từng đầu mục
                   </h2>
                   <span className="text-slate-500 dark:text-slate-400">
-                    · Tình trạng mới nhất đẩy lên đầu · Đính kèm Google Sheet &amp; đối soát Checkpoint
+                    · Cập nhật manual · Lịch sử action · Đối soát checkpoint
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
