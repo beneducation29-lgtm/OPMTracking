@@ -212,7 +212,7 @@ export function CheckpointAlertModal({
                       ? 'T-3: pre-review hồ sơ, kiểm tra blocker và xác nhận tiêu chí pass/fail.'
                       : alert.daysUntilCp <= 7
                         ? 'T-7: rà soát phụ thuộc, nguồn lực và tiến độ deliverable với owner.'
-                        : 'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.';
+                        : alert.daysUntilCp <= 14 ? 'T-14: xác nhận scope, owner, đầu ra cần nộp và lịch pre-check.' : 'T-30: khóa scope, owner, deliverable và kế hoạch chuẩn bị.';
 
                 return (
                   <div
