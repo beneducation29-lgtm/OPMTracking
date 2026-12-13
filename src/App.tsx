@@ -1597,6 +1597,7 @@ function WorkspaceApp() {
               cpAlerts={cpAlerts}
               referenceDateIso={referenceDateIso}
               alertWindowDays={project.checkpointAlertDays}
+              theme={theme}
               phaseFilter={ganttPhaseFilter}
               linkedSheetId={project.linkedSheetId}
               linkedSheetName={project.linkedSheetName}
