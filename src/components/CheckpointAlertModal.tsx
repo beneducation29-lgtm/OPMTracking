@@ -61,17 +61,21 @@ export function CheckpointAlertModal({
 
   if (!open) return null;
 
+  const urgencyRank = { overdue: 0, critical: 1, warning: 2, upcoming: 3 } as const;
   const urgentAlerts = [...alerts.filter((a) => a.needsCheck)].sort(
-    (a, b) => a.daysUntilCp - b.daysUntilCp
+    (a, b) => urgencyRank[a.urgency] - urgencyRank[b.urgency] ||
+      (b.riskScore || 0) - (a.riskScore || 0) ||
+      a.daysUntilCp - b.daysUntilCp
   );
-  const overdueCount = urgentAlerts.filter((a) => a.daysUntilCp < 0).length;
-  const dueTodayCount = urgentAlerts.filter((a) => a.daysUntilCp === 0).length;
-  const upcomingCount = urgentAlerts.filter((a) => a.daysUntilCp > 0).length;
+  const overdueCount = urgentAlerts.filter((a) => a.urgency === 'overdue').length;
+  const dueTodayCount = urgentAlerts.filter((a) => a.daysUntilCp === 0 && a.urgency !== 'overdue').length;
+  const criticalCount = urgentAlerts.filter((a) => a.urgency === 'critical').length;
+  const upcomingCount = urgentAlerts.filter((a) => a.daysUntilCp > 0 && a.urgency !== 'overdue').length;
   const checkedCpCount = allTasks.filter(
     (t) => !t.isPhase && (t.isCheckpoint || Boolean(t.checkpointDate)) && t.checkpointChecked
   ).length;
 
-  const hasCritical = overdueCount > 0 || dueTodayCount > 0;
+  const hasCritical = overdueCount > 0 || dueTodayCount > 0 || criticalCount > 0;
 
   return (
     <Localized>
