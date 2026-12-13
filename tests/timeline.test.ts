@@ -102,6 +102,29 @@ test('overdue and critical checkpoint alerts are sorted before warnings', () => 
   assert.equal(alerts[0].task.id, 'overdue');
 });
 
+test('an overdue checkpoint is classified as overdue even when planned finish is later', () => {
+  const alerts = getCheckpointAlerts([
+    makeTask({
+      isCheckpoint: true,
+      checkpointDate: '2026-12-10',
+      plannedFinish: '2026-12-20',
+      progress: 60,
+    }),
+  ], '2026-12-11', 7);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].urgency, 'overdue');
+  assert.match(alerts[0].riskReason || '', /Checkpoint đã quá hạn/i);
+  assert.ok((alerts[0].riskScore || 0) >= 65);
+});
+
+test('overdue checkpoint alerts are sorted ahead of upcoming warnings', () => {
+  const alerts = getCheckpointAlerts([
+    makeTask({ id: 'warning', checkpointDate: '2026-12-15', plannedFinish: '2026-12-20', progress: 50 }),
+    makeTask({ id: 'overdue', checkpointDate: '2026-12-10', plannedFinish: '2026-12-20', progress: 60 }),
+  ], '2026-12-11', 7);
+  assert.equal(alerts[0].task.id, 'overdue');
+});
+
 test('priority survives Google Sheets export and import while old rows default to P2', () => {
   const task = makeTask({ priority: 'P0' });
   const rows = tasksToSheetRows([task], {});
