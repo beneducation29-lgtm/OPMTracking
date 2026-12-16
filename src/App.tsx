@@ -1643,6 +1643,7 @@ function WorkspaceApp() {
 
           {activeTab === 'dashboard' && (
             <DashboardView
+              referenceDateIso={referenceDateIso}
               projectTitle={project.name}
               activeSprint={project.activeSprint}
               tasks={tasks}
