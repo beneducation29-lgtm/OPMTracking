@@ -308,17 +308,33 @@ export function getCheckpointAlerts(
 
     // A checkpoint deadline and the planned task finish are separate signals.
     // A late CP must be marked overdue even when the task's planned finish is later.
+    // Priority changes escalation sensitivity, never the underlying due-date facts.
+    // P0/P1 are surfaced earlier; P3 avoids unnecessary escalation when schedule health is good.
+    const priority = task.priority || 'P2';
+    const priorityWeight = priority === 'P0' ? 22 : priority === 'P1' ? 14 : priority === 'P2' ? 6 : 0;
     const riskScore = Math.max(0, Math.min(100, Math.round(
       (checkpointOverdue ? 65 : finishOverdue ? 50 : 0) +
       Math.max(0, progressGap) * 1.2 +
-      Math.max(0, paceRatio - 1) * 18
+      Math.max(0, paceRatio - 1) * 18 +
+      priorityWeight
     )));
     let urgency: CheckpointAlert['urgency'] = 'upcoming';
     if (overdue) urgency = 'overdue';
-    else if (finishOverdue || daysUntil <= 2 || riskScore >= 65) urgency = 'critical';
-    else if (daysUntil <= Math.max(3, Math.ceil(alertWindowDays * 0.7)) || atRisk) urgency = 'warning';
+    else if (
+      finishOverdue ||
+      daysUntil <= 2 ||
+      riskScore >= 65 ||
+      (priority === 'P0' && daysUntil <= alertWindowDays) ||
+      (priority === 'P1' && daysUntil <= Math.min(3, alertWindowDays))
+    ) urgency = 'critical';
+    else if (
+      daysUntil <= Math.max(3, Math.ceil(alertWindowDays * 0.7)) ||
+      atRisk ||
+      (priority === 'P2' && daysUntil <= alertWindowDays)
+    ) urgency = 'warning';
 
     const reasons: string[] = [];
+    if (priority === 'P0' || priority === 'P1') reasons.push(`Ưu tiên ${priority} – cần escalation tương ứng`);
     if (checkpointOverdue) reasons.push('Checkpoint đã quá hạn');
     if (finishOverdue) reasons.push('Đã quá hạn hoàn thành kế hoạch');
     if (progressGap >= 15) reasons.push(`Tiến độ thấp hơn kế hoạch khoảng ${progressGap} điểm %`);
@@ -329,7 +345,8 @@ export function getCheckpointAlerts(
       task,
       daysUntilCp: daysUntil,
       urgency,
-      needsCheck: hasCheckpoint || atRisk,
+      needsCheck: hasCheckpoint || atRisk || (priority === 'P0' && daysUntil <= alertWindowDays) ||
+        (priority === 'P1' && daysUntil <= Math.min(3, alertWindowDays)),
       riskScore,
       riskReason: reasons.join(' · ') || 'Checkpoint sắp đến hạn',
     });
@@ -343,6 +360,7 @@ export function getCheckpointAlerts(
   };
   return alerts.sort((a, b) =>
     urgencyRank[a.urgency] - urgencyRank[b.urgency] ||
+    (a.task.priority || 'P2').localeCompare(b.task.priority || 'P2') ||
     (b.riskScore || 0) - (a.riskScore || 0) ||
     a.daysUntilCp - b.daysUntilCp
   );
