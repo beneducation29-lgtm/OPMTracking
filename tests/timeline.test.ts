@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   formatIsoDate,
-  getCheckpointAlerts,\n  getSlaSnapshot,
+  getCheckpointAlerts,
+  getSlaSnapshot,
   parseIsoDate,
   parseSheetRowsToTasks,
   tasksToCsvString,
