@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 interface FirebaseLookupResponse {
-  users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+  users?: Array<{ localId?: string; email?: string; emailVerified?: boolean; providerUserInfo?: Array<{ providerId?: string }> }>;
 }
 
 interface RateWindow {
@@ -63,6 +63,10 @@ export async function requireVerifiedFirebaseUser(
     res.status(403).json({ error: 'Tài khoản cần xác minh email trước khi sử dụng AI.' });
     return null;
   }
+  if (!user.providerUserInfo?.some((providerInfo) => providerInfo.providerId === 'google.com')) {
+    res.status(403).json({ error: 'OPM Tracking chỉ chấp nhận tài khoản đăng nhập bằng Google được cấp quyền.' });
+    return null;
+  }
 
   // Enforce the same existing-account allowlist on the server. An account is
   // authorized only when it already owns an OPM project in the protected
@@ -110,6 +114,12 @@ export async function requireVerifiedFirebaseUser(
   }
 
   const now = Date.now();
+  // Bound the in-memory limiter so arbitrary rejected identities cannot grow it indefinitely.
+  if (requestWindows.size > 5000) {
+    for (const [key, window] of requestWindows) {
+      if (now - window.startedAt >= WINDOW_MS) requestWindows.delete(key);
+    }
+  }
   const current = requestWindows.get(user.localId);
   if (!current || now - current.startedAt >= WINDOW_MS) {
     requestWindows.set(user.localId, { startedAt: now, count: 1 });
