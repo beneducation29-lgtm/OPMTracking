@@ -460,7 +460,11 @@ function WorkspaceApp() {
       const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications still work when storage is unavailable. */ }
       const title = translateText(days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`, language);
-      const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || (language === 'en' ? 'Unassigned' : language === 'zh' ? '未分配' : 'Chưa giao')} — ${language === 'en' ? 'Due' : language === 'zh' ? '截止' : 'Hạn'} ${cpDate}`;
+      const body = language === 'en'
+        ? 'Sign in to OPM Tracking to review the checkpoint details.'
+        : language === 'zh'
+          ? '登录 OPM Tracking 后查看检查点详情。'
+          : 'Đăng nhập OPM Tracking để xem chi tiết checkpoint.';
       const notice = new Notification(title, { body, tag: dedupeKey });
       notice.onclick = () => {
         window.focus();
@@ -480,7 +484,11 @@ function WorkspaceApp() {
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications remain available without storage. */ }
       const notice = new Notification(
         alert.urgency === 'critical' || alert.urgency === 'overdue' ? 'Cảnh báo nguy cơ trễ nghiêm trọng' : 'Cảnh báo nguy cơ trễ tiến độ',
-        { body: `${alert.task.title} · ${alert.riskReason}`, tag: dedupeKey }
+        { body: language === 'en'
+            ? 'Sign in to OPM Tracking to review the schedule risk details.'
+            : language === 'zh'
+              ? '登录 OPM Tracking 后查看进度风险详情。'
+              : 'Đăng nhập OPM Tracking để xem chi tiết nguy cơ trễ tiến độ.', tag: dedupeKey }
       );
       notice.onclick = () => {
         window.focus();
