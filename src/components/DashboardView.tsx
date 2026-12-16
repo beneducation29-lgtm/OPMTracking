@@ -1,4 +1,5 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Link2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Link2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Localized } from '../utils/i18n';
 import type {
   CheckpointAlert,
@@ -53,6 +54,7 @@ export function DashboardView({
   onJumpToSheets,
   onOpenCpAlertModal,
 }: DashboardViewProps) {
+  const [expandedSlaDepartment, setExpandedSlaDepartment] = useState<string | null>(null);
   const phases = tasks.filter((t) => t.isPhase);
   const sla = getSlaSnapshot(tasks, referenceDateIso, 7);
   const assessedTasks = tasks
@@ -213,22 +215,62 @@ export function DashboardView({
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {sla.departments.map((item) => {
-                const departmentTasks = tasks.filter((task) =>
-                  !task.isPhase &&
-                  task.agileStatus !== 'done' &&
-                  task.progress < 100 &&
-                  (task.department?.trim() || 'Chưa phân bộ phận') === item.department
-                );
+                const departmentTasks = tasks
+                  .filter((task) =>
+                    !task.isPhase &&
+                    task.agileStatus !== 'done' &&
+                    task.progress < 100 &&
+                    Boolean(task.plannedFinish) &&
+                    (task.department?.trim() || 'Chưa phân bộ phận') === item.department
+                  )
+                  .sort((a, b) => a.plannedFinish.localeCompare(b.plannedFinish));
+                const isExpanded = expandedSlaDepartment === item.department;
                 return (
-                  <div key={item.department} className="py-2.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{item.department}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.activeTasks} hạng mục đang mở · {item.dueSoonTasks} sắp đến hạn</p>
+                  <div key={item.department} className="py-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{item.department}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{item.activeTasks} hạng mục đang mở · {item.dueSoonTasks} sắp đến hạn</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {item.overdueTasks > 0 && <span className="text-xs font-semibold text-red-600 dark:text-red-400">{item.overdueTasks} quá hạn</span>}
+                        <button
+                          type="button"
+                          onClick={() => setExpandedSlaDepartment(isExpanded ? null : item.department)}
+                          aria-expanded={isExpanded}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                        >
+                          {isExpanded ? 'Ẩn danh sách' : 'Xem danh sách'} ({departmentTasks.length})
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      {item.overdueTasks > 0 && <span className="text-xs font-semibold text-red-600 dark:text-red-400">{item.overdueTasks} quá hạn</span>}
-                      <button type="button" onClick={() => departmentTasks[0] && onSelectTask(departmentTasks[0])} disabled={departmentTasks.length === 0} className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-40">Mở hạng mục</button>
-                    </div>
+                    {isExpanded && (
+                      <div className="rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                        {departmentTasks.map((task) => {
+                          const isOverdue = task.plannedFinish < referenceDateIso;
+                          return (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => onSelectTask(task)}
+                              className="w-full text-left px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
+                            >
+                              <span className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="min-w-0 text-xs font-medium text-slate-800 dark:text-slate-200">{task.wbs}. {task.title}</span>
+                                <span className={`text-[11px] font-semibold ${isOverdue ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                                  {isOverdue ? 'Quá hạn' : 'Hạn:'} {formatShortDateVi(task.plannedFinish)}
+                                </span>
+                              </span>
+                              <span className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                <span>Phụ trách: {task.assignee || 'Chưa phân công'}</span>
+                                <span>Tiến độ: {task.progress}%</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
