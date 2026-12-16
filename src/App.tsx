@@ -359,22 +359,30 @@ function WorkspaceApp() {
         const userProjects = await loadUserProjects(firebaseUser.uid);
         if (revision !== authRevision) return;
 
-        // Access is granted only to Google accounts that already own an
-        // existing OPM project. A newly signed-in account must never be
-        // provisioned automatically or shown an empty-but-editable workspace.
         if (userProjects.length === 0) {
-          try { localStorage.removeItem(LOCAL_STORAGE_KEY + ':' + firebaseUser.uid); } catch { /* Ignore browser storage errors. */ }
-          await signOutGoogle();
-          if (revision === authRevision) {
-            setUser(null);
-            setAccessToken(null);
-            setEnteredWorkspace(false);
-            setProject(createEmptyProject().project);
-            setTasks([]);
-            setRisks({});
-            setReports([]);
-            showToast('Tài khoản Google này chưa được cấp quyền truy cập OPM Tracking.');
-          }
+          // Firestore rules and the API independently enforce the exact
+          // two-account allowlist. Create a fresh workspace under this UID only;
+          // never copy, reuse, or display another account's records.
+          const cleanBase = createEmptyProject(firebaseUser.uid, 'OPM Tracking Workspace');
+          const isolatedProject: ProjectConfig = {
+            ...cleanBase.project,
+            id: `opm-${firebaseUser.uid}`,
+            ownerId: firebaseUser.uid,
+          };
+          await saveProjectAndTasksToFirestore(
+            firebaseUser.uid,
+            isolatedProject,
+            [],
+            true
+          );
+          if (revision !== authRevision) return;
+
+          setProject(isolatedProject);
+          setTasks([]);
+          setRisks({});
+          setReports([]);
+          setEnteredWorkspace(true);
+          showToast('Đã tạo workspace riêng cho tài khoản Google được cấp quyền.');
           return;
         }
 
@@ -1635,6 +1643,7 @@ function WorkspaceApp() {
 
           {activeTab === 'dashboard' && (
             <DashboardView
+              referenceDateIso={referenceDateIso}
               projectTitle={project.name}
               activeSprint={project.activeSprint}
               tasks={tasks}

@@ -1,4 +1,5 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Link2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Link2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Localized } from '../utils/i18n';
 import type {
   CheckpointAlert,
@@ -6,9 +7,10 @@ import type {
   TimelineMetrics,
   TimelineTask,
 } from '../utils/timeline';
-import { formatShortDateVi } from '../utils/timeline';
+import { formatShortDateVi, getSlaSnapshot } from '../utils/timeline';
 
 interface DashboardViewProps {
+  referenceDateIso: string;
   projectTitle: string;
   activeSprint: string;
   tasks: TimelineTask[];
@@ -35,6 +37,7 @@ const ACTION_LABELS_VI: Record<string, string> = {
 };
 
 export function DashboardView({
+  referenceDateIso,
   projectTitle,
   activeSprint,
   tasks,
@@ -51,7 +54,9 @@ export function DashboardView({
   onJumpToSheets,
   onOpenCpAlertModal,
 }: DashboardViewProps) {
+  const [expandedSlaDepartment, setExpandedSlaDepartment] = useState<string | null>(null);
   const phases = tasks.filter((t) => t.isPhase);
+  const sla = getSlaSnapshot(tasks, referenceDateIso, 7);
   const assessedTasks = tasks
     .filter((t) => !t.isPhase && risks[t.id])
     .sort((a, b) => (risks[b.id]?.missProbability ?? 0) - (risks[a.id]?.missProbability ?? 0));
@@ -179,6 +184,101 @@ export function DashboardView({
           </p>
         </div>
       </div>
+
+      {/* Current operational SLA: deadline snapshot for open work only. */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Theo dõi SLA &amp; hạn công việc</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Ảnh chụp deadline của hạng mục đang mở · Cửa sổ sắp đến hạn: 7 ngày</p>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{sla.activeTasks} hạng mục đang mở</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/20 p-3">
+            <p className="text-xs text-red-700 dark:text-red-300">Quá hạn</p>
+            <p className="text-2xl font-semibold font-mono-tabular text-red-700 dark:text-red-300 mt-1">{sla.overdueTasks}</p>
+          </div>
+          <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 p-3">
+            <p className="text-xs text-amber-700 dark:text-amber-300">Đến hạn trong 7 ngày</p>
+            <p className="text-2xl font-semibold font-mono-tabular text-amber-700 dark:text-amber-300 mt-1">{sla.dueSoonTasks}</p>
+          </div>
+          <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/20 p-3">
+            <p className="text-xs text-emerald-700 dark:text-emerald-300">Còn trong kế hoạch</p>
+            <p className="text-2xl font-semibold font-mono-tabular text-emerald-700 dark:text-emerald-300 mt-1">{sla.onTrackTasks}</p>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tình hình theo bộ phận</h3>
+          {sla.departments.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Chưa có hạng mục đang mở để tính SLA.</p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {sla.departments.map((item) => {
+                const departmentTasks = tasks
+                  .filter((task) =>
+                    !task.isPhase &&
+                    task.agileStatus !== 'done' &&
+                    task.progress < 100 &&
+                    Boolean(task.plannedFinish) &&
+                    (task.department?.trim() || 'Chưa phân bộ phận') === item.department
+                  )
+                  .sort((a, b) => a.plannedFinish.localeCompare(b.plannedFinish));
+                const isExpanded = expandedSlaDepartment === item.department;
+                return (
+                  <div key={item.department} className="py-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{item.department}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{item.activeTasks} hạng mục đang mở · {item.dueSoonTasks} sắp đến hạn</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {item.overdueTasks > 0 && <span className="text-xs font-semibold text-red-600 dark:text-red-400">{item.overdueTasks} quá hạn</span>}
+                        <button
+                          type="button"
+                          onClick={() => setExpandedSlaDepartment(isExpanded ? null : item.department)}
+                          aria-expanded={isExpanded}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                        >
+                          {isExpanded ? 'Ẩn danh sách' : 'Xem danh sách'} ({departmentTasks.length})
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                        </button>
+                      </div>
+                    </div>
+                    {isExpanded && (
+                      <div className="rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                        {departmentTasks.map((task) => {
+                          const isOverdue = task.plannedFinish < referenceDateIso;
+                          return (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => onSelectTask(task)}
+                              className="w-full text-left px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
+                            >
+                              <span className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="min-w-0 text-xs font-medium text-slate-800 dark:text-slate-200">{task.wbs}. {task.title}</span>
+                                <span className={`text-[11px] font-semibold ${isOverdue ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                                  {isOverdue ? 'Quá hạn' : 'Hạn:'} {formatShortDateVi(task.plannedFinish)}
+                                </span>
+                              </span>
+                              <span className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                <span>Phụ trách: {task.assignee || 'Chưa phân công'}</span>
+                                <span>Tiến độ: {task.progress}%</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">Chỉ số này dựa trên ngày kết thúc kế hoạch và trạng thái hiện tại; không giả định ngày hoàn thành thực tế khi dữ liệu đó chưa được ghi nhận.</p>
+      </section>
 
       {/* Dependency health: expose broken links and work waiting on predecessors. */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-3">

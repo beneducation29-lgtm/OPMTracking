@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   formatIsoDate,
   getCheckpointAlerts,
+  getSlaSnapshot,
   parseIsoDate,
   parseSheetRowsToTasks,
   tasksToCsvString,
@@ -173,4 +174,29 @@ test('P0 work without a separate checkpoint is still surfaced before planned fin
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].urgency, 'critical');
   assert.match(alerts[0].riskReason || '', /P0/);
+});
+
+test('SLA snapshot groups active tasks by department and excludes completed work', () => {
+  const snapshot = getSlaSnapshot([
+    makeTask({ id: 'late-a', department: 'Assembly', plannedFinish: '2026-12-10' }),
+    makeTask({ id: 'soon-a', department: 'Assembly', plannedFinish: '2026-12-15' }),
+    makeTask({ id: 'ontrack-b', department: 'Quality', plannedFinish: '2026-12-25' }),
+    makeTask({ id: 'done-b', department: 'Quality', plannedFinish: '2026-12-01', progress: 100, agileStatus: 'done' }),
+    makeTask({ id: 'phase', isPhase: true, department: 'Assembly', plannedFinish: '2026-12-01' }),
+  ], '2026-12-11', 7);
+  assert.equal(snapshot.activeTasks, 3);
+  assert.equal(snapshot.overdueTasks, 1);
+  assert.equal(snapshot.dueSoonTasks, 1);
+  assert.equal(snapshot.onTrackTasks, 1);
+  assert.equal(snapshot.departments[0].department, 'Assembly');
+  assert.equal(snapshot.departments[0].overdueTasks, 1);
+  assert.equal(snapshot.departments[0].dueSoonTasks, 1);
+});
+
+test('SLA snapshot treats due-today work as due soon, not overdue', () => {
+  const snapshot = getSlaSnapshot([
+    makeTask({ plannedFinish: '2026-12-11' }),
+  ], '2026-12-11', 7);
+  assert.equal(snapshot.overdueTasks, 0);
+  assert.equal(snapshot.dueSoonTasks, 1);
 });
