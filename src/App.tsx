@@ -363,7 +363,8 @@ function WorkspaceApp() {
       }
 
       setIsHydratingAccount(true);
-      setEnteredWorkspace(true);
+      setEnteredWorkspace(false);
+      // Clear every previously rendered/offline value before checking access.
       setProject(createEmptyProject(firebaseUser.uid).project);
       setTasks([]);
       setRisks({});
@@ -373,41 +374,45 @@ function WorkspaceApp() {
         const userProjects = await loadUserProjects(firebaseUser.uid);
         if (revision !== authRevision) return;
 
-        if (userProjects.length > 0) {
-          const p = userProjects[0];
-          const details = await loadProjectDetails(p.id);
-          if (revision !== authRevision) return;
-
-          setProject(p);
-          setTasks(computeParentPhaseRollups(details.tasks));
-          setRisks(details.risks);
-          setReports(details.reports);
-        } else {
-          // Never copy another account's or an offline workspace's tasks
-          // into a newly authenticated account.
-          const cleanBase = createEmptyProject(
-            firebaseUser.uid,
-            'OPM Tracking Workspace'
-          );
-          const seededProject: ProjectConfig = {
-            ...cleanBase.project,
-            id: `opm-${firebaseUser.uid.slice(0, 10)}`,
-            ownerId: firebaseUser.uid,
-          };
-          await saveProjectAndTasksToFirestore(
-            firebaseUser.uid,
-            seededProject,
-            [],
-            true
-          );
-          if (revision !== authRevision) return;
-          setProject(seededProject);
-          setTasks([]);
+        // Access is granted only to Google accounts that already own an
+        // existing OPM project. A newly signed-in account must never be
+        // provisioned automatically or shown an empty-but-editable workspace.
+        if (userProjects.length === 0) {
+          await signOutGoogle();
+          if (revision === authRevision) {
+            setUser(null);
+            setAccessToken(null);
+            setEnteredWorkspace(false);
+            setProject(createEmptyProject().project);
+            setTasks([]);
+            setRisks({});
+            setReports([]);
+            showToast('Tài khoản Google này chưa được cấp quyền truy cập OPM Tracking.');
+          }
+          return;
         }
+
+        const p = userProjects[0];
+        const details = await loadProjectDetails(p.id);
+        if (revision !== authRevision) return;
+
+        setProject(p);
+        setTasks(computeParentPhaseRollups(details.tasks));
+        setRisks(details.risks);
+        setReports(details.reports);
+        setEnteredWorkspace(true);
       } catch (err) {
         if (revision === authRevision) {
-          console.error('Không thể đồng bộ workspace của tài khoản Google:', err);
-          showToast('Không thể tải dữ liệu từ tài khoản này. Vui lòng thử tải lại.');
+          console.error('Không thể xác minh quyền hoặc đồng bộ workspace:', err);
+          await signOutGoogle();
+          setUser(null);
+          setAccessToken(null);
+          setEnteredWorkspace(false);
+          setProject(createEmptyProject().project);
+          setTasks([]);
+          setRisks({});
+          setReports([]);
+          showToast('Không thể xác minh quyền truy cập. Workspace đã bị khóa; vui lòng thử lại.');
         }
       } finally {
         if (revision === authRevision) setIsHydratingAccount(false);
@@ -525,10 +530,11 @@ function WorkspaceApp() {
     setIsLoggingIn(true);
     try {
       const res = await signInWithGoogleWorkspace();
-      setUser(res.user);
+      // The auth-state listener performs the authorization check and only
+      // opens the workspace after an existing owned project is confirmed.
       setAccessToken(res.accessToken);
-      setEnteredWorkspace(true);
-      showToast(`Đã kết nối Google Workspace (${res.user.email || 'Google Account'})`);
+      setEnteredWorkspace(false);
+      showToast('Đã xác thực Google. Đang kiểm tra quyền truy cập OPM...');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
     } finally {
