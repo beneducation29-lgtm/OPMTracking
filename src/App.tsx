@@ -281,24 +281,9 @@ function WorkspaceApp() {
     setProjectSprintDraft(project.activeSprint);
   }, [project.name, project.activeSprint]);
 
-  // Keep offline drafts separate from each signed-in Google account.
-  // Firestore remains the source of truth after sign-in.
+  // Workspace records remain in Firestore only; browser storage is reserved
+  // for non-sensitive preferences and notification acknowledgement metadata.
   const [isHydratingAccount, setIsHydratingAccount] = useState(false);
-
-  useEffect(() => {
-    if (isHydratingAccount) return;
-    const storageKey = user
-      ? `${LOCAL_STORAGE_KEY}:${user.uid}`
-      : `${LOCAL_STORAGE_KEY}:offline`;
-    try {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({ project, tasks, risks, reports })
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [project, tasks, risks, reports, user?.uid, isHydratingAccount]);
 
   const handleRefreshCalendar = useCallback(
     async (startIso?: string, endIso?: string, targetCalendarId = calendarId) => {
@@ -378,6 +363,7 @@ function WorkspaceApp() {
         // existing OPM project. A newly signed-in account must never be
         // provisioned automatically or shown an empty-but-editable workspace.
         if (userProjects.length === 0) {
+          try { localStorage.removeItem(LOCAL_STORAGE_KEY + ':' + firebaseUser.uid); } catch { /* Ignore browser storage errors. */ }
           await signOutGoogle();
           if (revision === authRevision) {
             setUser(null);
@@ -543,6 +529,9 @@ function WorkspaceApp() {
   };
 
   const handleLogout = async () => {
+    if (user?.uid) {
+      try { localStorage.removeItem(LOCAL_STORAGE_KEY + ':' + user.uid); } catch { /* Ignore browser storage errors. */ }
+    }
     await signOutGoogle();
     setUser(null);
     setAccessToken(null);
