@@ -264,6 +264,75 @@ export function computeParentPhaseRollups(tasks: TimelineTask[]): TimelineTask[]
   });
 }
 
+export interface SlaDepartmentSummary {
+  department: string;
+  activeTasks: number;
+  overdueTasks: number;
+  dueSoonTasks: number;
+}
+
+export interface SlaSnapshot {
+  activeTasks: number;
+  overdueTasks: number;
+  dueSoonTasks: number;
+  onTrackTasks: number;
+  departments: SlaDepartmentSummary[];
+}
+
+/**
+ * Snapshot of current open-work deadlines. This deliberately does not claim
+ * historical completion SLA because actual completion timestamps are not
+ * stored in the current task schema.
+ */
+export function getSlaSnapshot(
+  tasks: TimelineTask[],
+  referenceDateIso: string,
+  dueSoonWindowDays = 7
+): SlaSnapshot {
+  const active = tasks.filter((task) =>
+    !task.isPhase && task.agileStatus !== 'done' && task.progress < 100 && Boolean(task.plannedFinish)
+  );
+  const departments = new Map<string, SlaDepartmentSummary>();
+  let overdueTasks = 0;
+  let dueSoonTasks = 0;
+  let onTrackTasks = 0;
+
+  for (const task of active) {
+    const daysRemaining = diffDays(referenceDateIso, task.plannedFinish);
+    const department = task.department?.trim() || 'Chưa phân bộ phận';
+    const summary = departments.get(department) || {
+      department,
+      activeTasks: 0,
+      overdueTasks: 0,
+      dueSoonTasks: 0,
+    };
+    summary.activeTasks += 1;
+    if (daysRemaining < 0) {
+      overdueTasks += 1;
+      summary.overdueTasks += 1;
+    } else if (daysRemaining <= dueSoonWindowDays) {
+      dueSoonTasks += 1;
+      summary.dueSoonTasks += 1;
+    } else {
+      onTrackTasks += 1;
+    }
+    departments.set(department, summary);
+  }
+
+  return {
+    activeTasks: active.length,
+    overdueTasks,
+    dueSoonTasks,
+    onTrackTasks,
+    departments: [...departments.values()].sort((a, b) =>
+      b.overdueTasks - a.overdueTasks ||
+      b.dueSoonTasks - a.dueSoonTasks ||
+      b.activeTasks - a.activeTasks ||
+      a.department.localeCompare(b.department)
+    ),
+  };
+}
+
 export function getCheckpointAlerts(
   tasks: TimelineTask[],
   referenceDateIso: string,
