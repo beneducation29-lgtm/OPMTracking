@@ -261,3 +261,19 @@ html.dark .opm-milestone-status--warning{background:#453c25;color:#ebd58e}
 html.dark .opm-milestone-status--upcoming{background:#293b53;color:#b6cbea}
 @media(max-width:900px){.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.opm-milestone-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.opm-milestone-heading{align-items:flex-start;flex-direction:column}.opm-milestone-calendar-link{width:100%;justify-content:center}.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:1fr}.opm-milestone-list-heading{align-items:flex-start;flex-direction:column}.opm-milestone-window{white-space:normal}}
+
+
+/* Unified workspace surfaces and smooth theme switching. */
+:root{--opm-page:#f7f7f5;--opm-surface:#fff;--opm-surface-muted:#f1f2f0;--opm-border:#deded9;--opm-text:#171717;--opm-muted:#73736d;--opm-control:#fff;--opm-focus:#2563eb}
+html.dark{--opm-page:#090d16;--opm-surface:#111923;--opm-surface-muted:#192332;--opm-border:#303b49;--opm-text:#f1f5f9;--opm-muted:#a1a1aa;--opm-control:#151e2b;--opm-focus:#8ab4ff}
+body,button,input,select,textarea,[role=dialog]{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+html:not(.dark) body{background:var(--opm-page);color:var(--opm-text)}
+html.dark body{background:var(--opm-page);color:var(--opm-text)}
+html.dark :is(input,select,textarea){background-color:var(--opm-control);border-color:var(--opm-border);color:var(--opm-text)}
+html.dark :is(input,select,textarea)::placeholder{color:#8994a3}
+html.dark :is([role=dialog],.bg-white,.bg-slate-50,.bg-gray-50){background-color:var(--opm-surface)}
+html.dark :is(.border-slate-200,.border-gray-200,.border-slate-100){border-color:var(--opm-border)}
+html.dark :is(.text-slate-900,.text-gray-900,.text-slate-800){color:var(--opm-text)}
+html.dark :is(.text-slate-600,.text-slate-500,.text-gray-500){color:var(--opm-muted)}
+:focus-visible{outline-color:var(--opm-focus)}
+@media(prefers-reduced-motion:reduce){body,button,input,select,textarea,[role=dialog]{transition:none!important}}
