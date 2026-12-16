@@ -80,8 +80,10 @@ async function startServer() {
     next();
   });
 
+  // Public health endpoint intentionally reveals no configuration or secret state.
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, hasGeminiKey: Boolean(process.env.GEMINI_API_KEY) });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
   });
 
   app.post('/api/ai/predict-risks', async (req: Request, res: Response) => {
