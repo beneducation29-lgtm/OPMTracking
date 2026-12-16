@@ -261,3 +261,46 @@ html.dark .opm-milestone-status--warning{background:#453c25;color:#ebd58e}
 html.dark .opm-milestone-status--upcoming{background:#293b53;color:#b6cbea}
 @media(max-width:900px){.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.opm-milestone-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.opm-milestone-heading{align-items:flex-start;flex-direction:column}.opm-milestone-calendar-link{width:100%;justify-content:center}.opm-milestone-control .opm-checkpoint-grid{grid-template-columns:1fr}.opm-milestone-list-heading{align-items:flex-start;flex-direction:column}.opm-milestone-window{white-space:normal}}
+
+
+/* Unified workspace surfaces and smooth theme switching. */
+:root{--opm-page:#f7f7f5;--opm-surface:#fff;--opm-surface-muted:#f1f2f0;--opm-border:#deded9;--opm-text:#171717;--opm-muted:#73736d;--opm-control:#fff;--opm-focus:#2563eb}
+html.dark{--opm-page:#090d16;--opm-surface:#111923;--opm-surface-muted:#192332;--opm-border:#303b49;--opm-text:#f1f5f9;--opm-muted:#a1a1aa;--opm-control:#151e2b;--opm-focus:#8ab4ff}
+body,button,input,select,textarea,[role=dialog]{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+html:not(.dark) body{background:var(--opm-page);color:var(--opm-text)}
+html.dark body{background:var(--opm-page);color:var(--opm-text)}
+html.dark :is(input,select,textarea){background-color:var(--opm-control);border-color:var(--opm-border);color:var(--opm-text)}
+html.dark :is(input,select,textarea)::placeholder{color:#8994a3}
+html.dark :is([role=dialog],.bg-white,.bg-slate-50,.bg-gray-50){background-color:var(--opm-surface)}
+html.dark :is(.border-slate-200,.border-gray-200,.border-slate-100){border-color:var(--opm-border)}
+html.dark :is(.text-slate-900,.text-gray-900,.text-slate-800){color:var(--opm-text)}
+html.dark :is(.text-slate-600,.text-slate-500,.text-gray-500){color:var(--opm-muted)}
+:focus-visible{outline-color:var(--opm-focus)}
+@media(prefers-reduced-motion:reduce){body,button,input,select,textarea,[role=dialog]{transition:none!important}}
+
+/* The global navigation follows the selected theme; the editorial hero remains intentionally dark. */
+html:not(.dark) header.bg-black\/95{background:#fff!important;color:#171717;border-color:#deded9}
+html:not(.dark) header.bg-black\/95 :is(.text-white,.text-white\/90){color:#171717}
+html:not(.dark) header.bg-black\/95 :is(.text-white\/70,.text-white\/60){color:#5f6368}
+html:not(.dark) header.bg-black\/95 :is(.border-white\/15,.border-white\/25,.border-white\/50){border-color:#d8dce2}
+html:not(.dark) header.bg-black\/95 :is(button:hover){background-color:#f1f3f4;color:#171717}
+html:not(.dark) header.bg-black\/95 select{background:#fff;color:#171717;border-color:#d8dce2}
+html:not(.dark) header.bg-black\/95 nav button[aria-current=page]{color:#171717}
+html.dark header.bg-black\/95{background:#050505;color:#f8fafc;border-color:rgba(255,255,255,.15)}
+
+
+/* Balanced milestone layout: cards use available width without leaving empty columns. */
+.opm-checkpoint-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:stretch;gap:12px}
+.opm-checkpoint-card{height:100%;display:flex;flex-direction:column;gap:2px;padding:clamp(14px,1.4vw,18px)}
+.opm-checkpoint-card .opm-checkpoint-action{margin-top:auto;min-height:48px}
+.opm-priority-pill{display:inline-flex;align-items:center;justify-content:center;min-width:29px;padding:4px 7px;border-radius:5px;font:800 9px/1 var(--font-mono);letter-spacing:.04em;border:1px solid transparent}
+.opm-priority-pill--p0{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+.opm-priority-pill--p1{background:#ffedd5;color:#9a3412;border-color:#fed7aa}
+.opm-priority-pill--p2{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}
+.opm-priority-pill--p3{background:#e5e7eb;color:#374151;border-color:#d1d5db}
+html.dark .opm-priority-pill--p0{background:#4b2026;color:#fecaca;border-color:#7f1d1d}
+html.dark .opm-priority-pill--p1{background:#4a2c1d;color:#fed7aa;border-color:#7c2d12}
+html.dark .opm-priority-pill--p2{background:#1e3555;color:#bfdbfe;border-color:#1d4ed8}
+html.dark .opm-priority-pill--p3{background:#303946;color:#d1d5db;border-color:#4b5563}
+@media(max-width:900px){.opm-checkpoint-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}}
+@media(max-width:600px){.opm-checkpoint-grid{grid-template-columns:1fr}.opm-checkpoint-card{padding:14px}}

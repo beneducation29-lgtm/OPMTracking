@@ -281,24 +281,9 @@ function WorkspaceApp() {
     setProjectSprintDraft(project.activeSprint);
   }, [project.name, project.activeSprint]);
 
-  // Keep offline drafts separate from each signed-in Google account.
-  // Firestore remains the source of truth after sign-in.
+  // Workspace records remain in Firestore only; browser storage is reserved
+  // for non-sensitive preferences and notification acknowledgement metadata.
   const [isHydratingAccount, setIsHydratingAccount] = useState(false);
-
-  useEffect(() => {
-    if (isHydratingAccount) return;
-    const storageKey = user
-      ? `${LOCAL_STORAGE_KEY}:${user.uid}`
-      : `${LOCAL_STORAGE_KEY}:offline`;
-    try {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({ project, tasks, risks, reports })
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [project, tasks, risks, reports, user?.uid, isHydratingAccount]);
 
   const handleRefreshCalendar = useCallback(
     async (startIso?: string, endIso?: string, targetCalendarId = calendarId) => {
@@ -363,7 +348,8 @@ function WorkspaceApp() {
       }
 
       setIsHydratingAccount(true);
-      setEnteredWorkspace(true);
+      setEnteredWorkspace(false);
+      // Clear every previously rendered/offline value before checking access.
       setProject(createEmptyProject(firebaseUser.uid).project);
       setTasks([]);
       setRisks({});
@@ -373,41 +359,46 @@ function WorkspaceApp() {
         const userProjects = await loadUserProjects(firebaseUser.uid);
         if (revision !== authRevision) return;
 
-        if (userProjects.length > 0) {
-          const p = userProjects[0];
-          const details = await loadProjectDetails(p.id);
-          if (revision !== authRevision) return;
-
-          setProject(p);
-          setTasks(computeParentPhaseRollups(details.tasks));
-          setRisks(details.risks);
-          setReports(details.reports);
-        } else {
-          // Never copy another account's or an offline workspace's tasks
-          // into a newly authenticated account.
-          const cleanBase = createEmptyProject(
-            firebaseUser.uid,
-            'OPM Tracking Workspace'
-          );
-          const seededProject: ProjectConfig = {
-            ...cleanBase.project,
-            id: `opm-${firebaseUser.uid.slice(0, 10)}`,
-            ownerId: firebaseUser.uid,
-          };
-          await saveProjectAndTasksToFirestore(
-            firebaseUser.uid,
-            seededProject,
-            [],
-            true
-          );
-          if (revision !== authRevision) return;
-          setProject(seededProject);
-          setTasks([]);
+        // Access is granted only to Google accounts that already own an
+        // existing OPM project. A newly signed-in account must never be
+        // provisioned automatically or shown an empty-but-editable workspace.
+        if (userProjects.length === 0) {
+          try { localStorage.removeItem(LOCAL_STORAGE_KEY + ':' + firebaseUser.uid); } catch { /* Ignore browser storage errors. */ }
+          await signOutGoogle();
+          if (revision === authRevision) {
+            setUser(null);
+            setAccessToken(null);
+            setEnteredWorkspace(false);
+            setProject(createEmptyProject().project);
+            setTasks([]);
+            setRisks({});
+            setReports([]);
+            showToast('Tài khoản Google này chưa được cấp quyền truy cập OPM Tracking.');
+          }
+          return;
         }
+
+        const p = userProjects[0];
+        const details = await loadProjectDetails(p.id);
+        if (revision !== authRevision) return;
+
+        setProject(p);
+        setTasks(computeParentPhaseRollups(details.tasks));
+        setRisks(details.risks);
+        setReports(details.reports);
+        setEnteredWorkspace(true);
       } catch (err) {
         if (revision === authRevision) {
-          console.error('Không thể đồng bộ workspace của tài khoản Google:', err);
-          showToast('Không thể tải dữ liệu từ tài khoản này. Vui lòng thử tải lại.');
+          console.error('Không thể xác minh quyền hoặc đồng bộ workspace:', err);
+          await signOutGoogle();
+          setUser(null);
+          setAccessToken(null);
+          setEnteredWorkspace(false);
+          setProject(createEmptyProject().project);
+          setTasks([]);
+          setRisks({});
+          setReports([]);
+          showToast('Không thể xác minh quyền truy cập. Workspace đã bị khóa; vui lòng thử lại.');
         }
       } finally {
         if (revision === authRevision) setIsHydratingAccount(false);
@@ -469,7 +460,11 @@ function WorkspaceApp() {
       const dedupeKey = `opm_cp_notification_${ownerKey}_${task.id}_${today}_${stage}`;
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications still work when storage is unavailable. */ }
       const title = translateText(days < 0 ? 'Checkpoint quá hạn' : days === 0 ? 'Checkpoint đến hạn hôm nay' : `Checkpoint còn ${days} ngày`, language);
-      const body = `${task.taskCode ? task.taskCode + ' · ' : ''}${task.title} — ${task.assignee || (language === 'en' ? 'Unassigned' : language === 'zh' ? '未分配' : 'Chưa giao')} — ${language === 'en' ? 'Due' : language === 'zh' ? '截止' : 'Hạn'} ${cpDate}`;
+      const body = language === 'en'
+        ? 'Sign in to OPM Tracking to review the checkpoint details.'
+        : language === 'zh'
+          ? '登录 OPM Tracking 后查看检查点详情。'
+          : 'Đăng nhập OPM Tracking để xem chi tiết checkpoint.';
       const notice = new Notification(title, { body, tag: dedupeKey });
       notice.onclick = () => {
         window.focus();
@@ -489,7 +484,11 @@ function WorkspaceApp() {
       try { if (localStorage.getItem(dedupeKey)) continue; } catch { /* Notifications remain available without storage. */ }
       const notice = new Notification(
         alert.urgency === 'critical' || alert.urgency === 'overdue' ? 'Cảnh báo nguy cơ trễ nghiêm trọng' : 'Cảnh báo nguy cơ trễ tiến độ',
-        { body: `${alert.task.title} · ${alert.riskReason}`, tag: dedupeKey }
+        { body: language === 'en'
+            ? 'Sign in to OPM Tracking to review the schedule risk details.'
+            : language === 'zh'
+              ? '登录 OPM Tracking 后查看进度风险详情。'
+              : 'Đăng nhập OPM Tracking để xem chi tiết nguy cơ trễ tiến độ.', tag: dedupeKey }
       );
       notice.onclick = () => {
         window.focus();
@@ -525,10 +524,11 @@ function WorkspaceApp() {
     setIsLoggingIn(true);
     try {
       const res = await signInWithGoogleWorkspace();
-      setUser(res.user);
+      // The auth-state listener performs the authorization check and only
+      // opens the workspace after an existing owned project is confirmed.
       setAccessToken(res.accessToken);
-      setEnteredWorkspace(true);
-      showToast(`Đã kết nối Google Workspace (${res.user.email || 'Google Account'})`);
+      setEnteredWorkspace(false);
+      showToast('Đã xác thực Google. Đang kiểm tra quyền truy cập OPM...');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
     } finally {
@@ -537,6 +537,9 @@ function WorkspaceApp() {
   };
 
   const handleLogout = async () => {
+    if (user?.uid) {
+      try { localStorage.removeItem(LOCAL_STORAGE_KEY + ':' + user.uid); } catch { /* Ignore browser storage errors. */ }
+    }
     await signOutGoogle();
     setUser(null);
     setAccessToken(null);
