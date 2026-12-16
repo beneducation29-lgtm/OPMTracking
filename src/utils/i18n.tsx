@@ -312,6 +312,12 @@ const dict: Record<string, [string, string]> = {
   'sắp đến hạn': ['due soon', '即将到期'],
   'quá hạn': ['overdue', '已逾期'],
   'Mở hạng mục': ['Open work item', '打开工作项'],
+  'Xem danh sách': ['View list', '查看列表'],
+  'Ẩn danh sách': ['Hide list', '隐藏列表'],
+  'Hạn:': ['Due:', '截止：'],
+  'Phụ trách:': ['Owner:', '负责人：'],
+  'Tiến độ:': ['Progress:', '进度：'],
+  'Quá hạn': ['Overdue', '已逾期'],
   'Chỉ số này dựa trên ngày kết thúc kế hoạch và trạng thái hiện tại; không giả định ngày hoàn thành thực tế khi dữ liệu đó chưa được ghi nhận.': ['This snapshot uses planned finish dates and current status; it does not infer actual completion dates that have not been recorded.', '此快照依据计划完成日期和当前状态；不会推断尚未记录的实际完成日期。'],
 };
 function tx(s: string, lang: AppLanguage): string {
