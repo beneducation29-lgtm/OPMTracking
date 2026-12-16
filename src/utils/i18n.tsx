@@ -305,7 +305,6 @@ const dict: Record<string, [string, string]> = {
   'Theo dõi SLA & hạn công việc': ['SLA & deadline tracking', 'SLA 与截止日期跟踪'],
   'Ảnh chụp deadline của hạng mục đang mở · Cửa sổ sắp đến hạn: 7 ngày': ['Deadline snapshot for open work · Due-soon window: 7 days', '未完成工作截止日期快照 · 即将到期窗口：7 天'],
   'hạng mục đang mở': ['open work items', '个未完成工作项'],
-  'Quá hạn': ['Overdue', '已逾期'],
   'Đến hạn trong 7 ngày': ['Due within 7 days', '7 天内到期'],
   'Còn trong kế hoạch': ['On track', '按计划进行'],
   'Tình hình theo bộ phận': ['Status by department', '按部门查看状态'],
