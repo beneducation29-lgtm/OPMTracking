@@ -1579,12 +1579,22 @@ export function GanttWorkspace({
                   const dueLabel = alert.daysUntilCp < 0 ? `Trễ ${Math.abs(alert.daysUntilCp)} ngày` : alert.daysUntilCp === 0 ? 'Đến hạn hôm nay' : `Còn ${alert.daysUntilCp} ngày`;
                   const checkpointStage = alert.daysUntilCp < 0 ? 'OVERDUE' : alert.daysUntilCp === 0 ? 'T-0' : alert.daysUntilCp === 1 ? 'T-1' : alert.daysUntilCp <= 3 ? 'T-3' : alert.daysUntilCp <= 7 ? 'T-7' : alert.daysUntilCp <= 14 ? 'T-14' : alert.daysUntilCp <= 30 ? 'T-30' : 'UPCOMING';
                   const statusLabel = alert.urgency === 'overdue' ? 'QUÁ HẠN' : alert.urgency === 'critical' ? 'ƯU TIÊN CAO' : alert.urgency === 'warning' ? 'CẦN CHUẨN BỊ' : 'SẮP TỚI';
-                  const recommendedAction = alert.urgency === 'overdue' ? 'Quá hạn: escalation ngay, xác nhận người phụ trách và kế hoạch phục hồi trong ngày.' : alert.daysUntilCp <= 1 ? 'T-1 / T-0: xác nhận evidence, tiêu chí pass/fail và người phê duyệt.' : alert.daysUntilCp <= 3 ? 'T-3: pre-review hồ sơ, blocker và nguồn lực.' : alert.daysUntilCp <= 7 ? 'T-7: rà soát phụ thuộc, nguồn lực và deliverable với người phụ trách.' : alert.daysUntilCp <= 14 ? 'T-14: xác nhận phạm vi, người phụ trách và lịch pre-check.' : 'T-30: khóa phạm vi, người phụ trách, deliverable và kế hoạch chuẩn bị.';
+                  const priority = alert.task.priority || 'P2';
+                  const recommendedAction = priority === 'P0'
+                    ? 'P0 · Escalate ngay, chỉ định owner và chốt phương án phục hồi trong ngày.'
+                    : priority === 'P1' && alert.urgency === 'critical'
+                      ? 'P1 · Xác nhận owner, blocker và pre-check trước hạn.'
+                      : alert.urgency === 'overdue'
+                        ? 'Quá hạn: escalation ngay, xác nhận người phụ trách và kế hoạch phục hồi trong ngày.'
+                        : alert.daysUntilCp <= 1 ? 'T-1 / T-0: xác nhận evidence, tiêu chí pass/fail và người phê duyệt.' : alert.daysUntilCp <= 3 ? 'T-3: pre-review hồ sơ, blocker và nguồn lực.' : alert.daysUntilCp <= 7 ? 'T-7: rà soát phụ thuộc, nguồn lực và deliverable với người phụ trách.' : alert.daysUntilCp <= 14 ? 'T-14: xác nhận phạm vi, người phụ trách và lịch pre-check.' : 'T-30: khóa phạm vi, người phụ trách, deliverable và kế hoạch chuẩn bị.';
                   return (
                     <article key={alert.task.id} className={`opm-checkpoint-card opm-checkpoint-card--${tone}`}>
                       <div className="opm-milestone-card-topline">
                         <span className={`opm-milestone-status opm-milestone-status--${tone}`}>{statusLabel} <i>·</i> {checkpointStage}</span>
-                        <span className="opm-checkpoint-date">{formatShortDateVi(cpDate)}</span>
+                        <div className="flex items-center gap-2">
+                          <span className={`opm-priority-pill opm-priority-pill--${priority.toLowerCase()}`}>{priority}</span>
+                          <span className="opm-checkpoint-date">{formatShortDateVi(cpDate)}</span>
+                        </div>
                       </div>
                       <button type="button" onClick={() => onSelectTask(alert.task)} className="opm-checkpoint-title">{alert.task.title}</button>
                       <p className="opm-checkpoint-meta">{phaseName ? phaseName + ' · ' : ''}{alert.task.assignee || 'Chưa phân công'}</p>
