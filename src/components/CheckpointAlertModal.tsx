@@ -204,10 +204,15 @@ export function CheckpointAlertModal({
                 const isScheduleOverdue = alert.urgency === 'critical' && alert.daysUntilCp > 0 && (alert.riskReason || '').includes('Đã quá hạn hoàn thành kế hoạch');
                 const isCritical = isOverdue || isToday || alert.urgency === 'critical';
                 const latestAction = t.actionHistory?.[0] || '';
+                const priority = t.priority || 'P2';
                 const statusLabel = STATUS_LABELS_VI[t.agileStatus] || t.agileStatus;
-                const actionHint = alert.daysUntilCp < 0 || isScheduleOverdue
-                  ? 'Quá hạn: mở escalation ngay, chốt owner và kế hoạch phục hồi trong ngày.'
-                  : alert.daysUntilCp <= 1
+                const actionHint = priority === 'P0'
+                  ? 'P0 · Escalate ngay: chỉ định người chịu trách nhiệm, mở blocker review và chốt phương án phục hồi trong ngày.'
+                  : priority === 'P1' && alert.urgency === 'critical'
+                    ? 'P1 · Ưu tiên cao: xác nhận owner, kiểm tra phụ thuộc và tổ chức pre-check trước hạn.'
+                    : alert.daysUntilCp < 0 || isScheduleOverdue
+                      ? 'Quá hạn: mở escalation ngay, chốt owner và kế hoạch phục hồi trong ngày.'
+                      : alert.daysUntilCp <= 1
                     ? 'T-1 / T-0: tổ chức CP war-room, xác nhận evidence và người phê duyệt.'
                     : alert.daysUntilCp <= 3
                       ? 'T-3: pre-review hồ sơ, kiểm tra blocker và xác nhận tiêu chí pass/fail.'
@@ -251,6 +256,12 @@ export function CheckpointAlertModal({
                             ·
                           </span>
                           <span className="text-slate-600 dark:text-slate-400">{statusLabel}</span>
+                          <span className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-extrabold tracking-wide ${
+                            priority === 'P0' ? 'bg-red-600 text-white' :
+                            priority === 'P1' ? 'bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300' :
+                            priority === 'P2' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300' :
+                            'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}>{priority}</span>
                         </div>
 
                         <span className="font-mono-tabular text-xs font-bold text-slate-900 dark:text-slate-100">
