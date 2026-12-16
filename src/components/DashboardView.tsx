@@ -8,7 +8,7 @@ import type {
 } from '../utils/timeline';
 import { formatShortDateVi, getSlaSnapshot } from '../utils/timeline';
 
-interface DashboardViewProps {
+interface DashboardViewProps {\n  referenceDateIso: string;
   projectTitle: string;
   activeSprint: string;
   tasks: TimelineTask[];
@@ -51,7 +51,7 @@ export function DashboardView({
   onJumpToSheets,
   onOpenCpAlertModal,
 }: DashboardViewProps) {
-  const phases = tasks.filter((t) => t.isPhase);\n  const sla = getSlaSnapshot(tasks, new Date().toISOString().slice(0, 10), 7);
+  const phases = tasks.filter((t) => t.isPhase);\n  const sla = getSlaSnapshot(tasks, referenceDateIso, 7);
   const assessedTasks = tasks
     .filter((t) => !t.isPhase && risks[t.id])
     .sort((a, b) => (risks[b.id]?.missProbability ?? 0) - (risks[a.id]?.missProbability ?? 0));
