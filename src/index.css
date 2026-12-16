@@ -277,3 +277,13 @@ html.dark :is(.text-slate-900,.text-gray-900,.text-slate-800){color:var(--opm-te
 html.dark :is(.text-slate-600,.text-slate-500,.text-gray-500){color:var(--opm-muted)}
 :focus-visible{outline-color:var(--opm-focus)}
 @media(prefers-reduced-motion:reduce){body,button,input,select,textarea,[role=dialog]{transition:none!important}}
+
+/* The global navigation follows the selected theme; the editorial hero remains intentionally dark. */
+html:not(.dark) header.bg-black\/95{background:#fff!important;color:#171717;border-color:#deded9}
+html:not(.dark) header.bg-black\/95 :is(.text-white,.text-white\/90){color:#171717}
+html:not(.dark) header.bg-black\/95 :is(.text-white\/70,.text-white\/60){color:#5f6368}
+html:not(.dark) header.bg-black\/95 :is(.border-white\/15,.border-white\/25,.border-white\/50){border-color:#d8dce2}
+html:not(.dark) header.bg-black\/95 :is(button:hover){background-color:#f1f3f4;color:#171717}
+html:not(.dark) header.bg-black\/95 select{background:#fff;color:#171717;border-color:#d8dce2}
+html:not(.dark) header.bg-black\/95 nav button[aria-current=page]{color:#171717}
+html.dark header.bg-black\/95{background:#050505;color:#f8fafc;border-color:rgba(255,255,255,.15)}
