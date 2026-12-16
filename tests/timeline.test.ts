@@ -164,3 +164,13 @@ test('P0/P1 urgency never hides an overdue checkpoint', () => {
   ], '2026-12-11', 7);
   assert.equal(alerts[0]?.urgency, 'overdue');
 });
+
+
+test('P0 work without a separate checkpoint is still surfaced before planned finish', () => {
+  const alerts = getCheckpointAlerts([
+    makeTask({ priority: 'P0', isCheckpoint: false, checkpointDate: '', plannedFinish: '2026-12-15', progress: 70 }),
+  ], '2026-12-11', 5);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].urgency, 'critical');
+  assert.match(alerts[0].riskReason || '', /P0/);
+});
