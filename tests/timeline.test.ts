@@ -136,3 +136,31 @@ test('CSV export neutralizes spreadsheet formula payloads', () => {
     assert.ok(csv.includes(`'${title}`), `expected formula marker for ${title}`);
   }
 });
+
+
+test('P0 checkpoints escalate to critical inside the configured warning window', () => {
+  const alerts = getCheckpointAlerts([
+    makeTask({ id: 'p0', priority: 'P0', isCheckpoint: true, checkpointDate: '2026-12-15', plannedFinish: '2026-12-20', progress: 70 }),
+    makeTask({ id: 'p3', priority: 'P3', isCheckpoint: true, checkpointDate: '2026-12-15', plannedFinish: '2026-12-20', progress: 70 }),
+  ], '2026-12-11', 5);
+  const p0 = alerts.find((alert) => alert.task.id === 'p0');
+  const p3 = alerts.find((alert) => alert.task.id === 'p3');
+  assert.equal(p0?.urgency, 'critical');
+  assert.equal(p3?.urgency, 'warning');
+  assert.ok((p0?.riskScore || 0) > (p3?.riskScore || 0));
+  assert.match(p0?.riskReason || '', /P0/);
+});
+
+test('P1 checkpoints escalate when due within three days', () => {
+  const alerts = getCheckpointAlerts([
+    makeTask({ priority: 'P1', isCheckpoint: true, checkpointDate: '2026-12-13', plannedFinish: '2026-12-20', progress: 75 }),
+  ], '2026-12-11', 7);
+  assert.equal(alerts[0]?.urgency, 'critical');
+});
+
+test('P0/P1 urgency never hides an overdue checkpoint', () => {
+  const alerts = getCheckpointAlerts([
+    makeTask({ priority: 'P0', isCheckpoint: true, checkpointDate: '2026-12-10', plannedFinish: '2026-12-20', progress: 80 }),
+  ], '2026-12-11', 7);
+  assert.equal(alerts[0]?.urgency, 'overdue');
+});
