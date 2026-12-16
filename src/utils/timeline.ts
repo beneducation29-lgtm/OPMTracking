@@ -292,6 +292,7 @@ export function getCheckpointAlerts(
     const plannedDailyPace = 100 / totalDuration;
     const paceRatio = requiredDailyPace / Math.max(1, plannedDailyPace);
     const hasCheckpoint = Boolean(cpDate) && !task.checkpointChecked;
+    const priority = task.priority || 'P2';
     const checkpointOverdue = hasCheckpoint && cpDays < 0;
     const finishOverdue = !isCompleted && finishDays < 0;
     const overdue = checkpointOverdue || (!hasCheckpoint && finishOverdue);
@@ -299,7 +300,9 @@ export function getCheckpointAlerts(
       finishOverdue ||
       (finishDays <= alertWindowDays && progressGap >= 15) ||
       (finishDays <= Math.max(3, alertWindowDays * 2) && progressGap >= 25) ||
-      (finishDays >= 0 && paceRatio >= 1.5 && progressGap >= 10)
+      (finishDays >= 0 && paceRatio >= 1.5 && progressGap >= 10) ||
+      (priority === 'P0' && finishDays <= alertWindowDays) ||
+      (priority === 'P1' && finishDays <= Math.min(3, alertWindowDays))
     );
 
     if (!hasCheckpoint && !atRisk) continue;
@@ -310,7 +313,6 @@ export function getCheckpointAlerts(
     // A late CP must be marked overdue even when the task's planned finish is later.
     // Priority changes escalation sensitivity, never the underlying due-date facts.
     // P0/P1 are surfaced earlier; P3 avoids unnecessary escalation when schedule health is good.
-    const priority = task.priority || 'P2';
     const priorityWeight = priority === 'P0' ? 22 : priority === 'P1' ? 14 : priority === 'P2' ? 6 : 0;
     const riskScore = Math.max(0, Math.min(100, Math.round(
       (checkpointOverdue ? 65 : finishOverdue ? 50 : 0) +
