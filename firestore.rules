@@ -9,8 +9,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Only the two explicitly approved Google accounts may access OPM data.
+    // Each account remains isolated by its own Firebase UID and project document.
     function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.firebase.sign_in_provider == 'google.com' &&
+        request.auth.token.email in [
+          'luyennd@fih-foxconn.com',
+          'beneducation29@gmail.com'
+        ];
     }
 
     function isValidId(id) {
@@ -125,9 +133,16 @@ service cloud.firestore {
     match /projects/{projectId} {
       allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
       allow list: if isVerified() && existing().ownerId == request.auth.uid;
-      // Project creation is intentionally disabled for client accounts.
-      // Existing authorized owners retain access; new Google accounts cannot self-provision.
-      allow create: if false;
+      // An approved account may create only its own isolated workspace.
+      // UID ownership, schema validation and server timestamps are enforced.
+      allow create: if isVerified() &&
+        isValidId(projectId) &&
+        incoming().id == projectId &&
+        incoming().keys().hasAll(['id', 'ownerId', 'name', 'activeSprint', 'checkpointAlertDays', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'ownerId', 'name', 'description', 'activeSprint', 'checkpointAlertDays', 'linkedSheetId', 'linkedSheetName', 'linkedSheetRange', 'lastSyncedAt', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isValidProject(incoming());
       allow update: if isVerified() &&
         isValidId(projectId) &&
         existing().ownerId == request.auth.uid &&
